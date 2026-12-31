@@ -49,8 +49,12 @@ import org.gurukuladesam.app.ui.strings.uiText
 import org.gurukuladesam.app.ui.theme.GuruKulaDesamTheme
 
 private data class NavItem(val label: String, val icon: ImageVector)
-private data class WebTarget(val url: String, val title: String)
-private data class VideoTarget(val video: MediaVideoItem, val seriesTitle: String)
+private data class WebTarget(val url: String, val title: String, val audioBook: BookItem? = null)
+private data class VideoTarget(
+    val video: MediaVideoItem,
+    val seriesTitle: String,
+    val queue: List<MediaVideoItem> = emptyList()
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -77,24 +81,55 @@ fun GkdApp(
     }
 
     GuruKulaDesamTheme(themePref = prefs.themePref) {
-        // Full-screen Reader overlay
+        // Full-screen Reader overlay (with optional simultaneous Audiobook playback button)
         webTarget?.let { target ->
-            ReaderWebScreen(
-                url = target.url,
-                title = target.title,
-                onBack = { webTarget = null }
-            )
+            val audioAction = target.audioBook?.takeIf { uiState.bundle.bookAudio.books.containsKey(it.key) }?.let { bk ->
+                { viewModel.playBookAudio(bk) }
+            }
+            Column(modifier = Modifier.fillMaxSize()) {
+                Box(modifier = Modifier.weight(1f)) {
+                    ReaderWebScreen(
+                        url = target.url,
+                        title = target.title,
+                        onPlayAudio = audioAction,
+                        onBack = { webTarget = null }
+                    )
+                }
+                if (playerState.currentTrack != null) {
+                    MiniAudioPlayerBar(
+                        state = playerState,
+                        onExpand = { showFullPlayer = true },
+                        onTogglePlay = viewModel.audioPlayer::togglePlayPause,
+                        onNext = viewModel.audioPlayer::next,
+                        onClose = viewModel.audioPlayer::dismiss
+                    )
+                }
+            }
+            if (showFullPlayer && playerState.currentTrack != null) {
+                FullAudioPlayerSheet(
+                    state = playerState,
+                    onDismiss = { showFullPlayer = false },
+                    onTogglePlay = viewModel.audioPlayer::togglePlayPause,
+                    onPrev = viewModel.audioPlayer::previous,
+                    onNext = viewModel.audioPlayer::next,
+                    onSeek = viewModel.audioPlayer::seekTo
+                )
+            }
             return@GuruKulaDesamTheme
         }
 
-        // Full-screen Video Player overlay
+        // Full-screen Video Player overlay (with Up Next playlist queue)
         videoTarget?.let { target ->
             VideoPlayerScreen(
                 video = target.video,
                 seriesTitle = target.seriesTitle,
+                queue = target.queue,
                 lang = prefs.lang,
+                bookmarkedIds = prefs.bookmarkedVideos,
                 isBookmarked = prefs.bookmarkedVideos.contains(target.video.ytId),
                 onToggleBookmark = { viewModel.toggleVideoBookmark(target.video.ytId) },
+                onToggleQueueItemBookmark = viewModel::toggleVideoBookmark,
+                onSelectVideo = { next -> videoTarget = target.copy(video = next) },
                 onBack = { videoTarget = null }
             )
             return@GuruKulaDesamTheme
@@ -189,7 +224,11 @@ fun GkdApp(
                             onToggleBookBookmark = viewModel::toggleBookBookmark,
                             onOpenReader = { book ->
                                 viewModel.markBookOpened(book.key)
-                                webTarget = WebTarget(book.readerUrl(prefs.lang), book.localizedTitle(prefs.lang))
+                                webTarget = WebTarget(
+                                    url = book.readerUrl(prefs.lang),
+                                    title = book.localizedTitle(prefs.lang),
+                                    audioBook = book
+                                )
                             },
                             onPlayBookAudio = viewModel::playBookAudio,
                             onOpenVideo = { v, s -> videoTarget = VideoTarget(v, s) }
@@ -200,7 +239,7 @@ fun GkdApp(
                             prefs = prefs,
                             selectedPlaylist = selectedPlaylist,
                             onSelectPlaylist = { selectedPlaylist = it },
-                            onOpenVideo = { v, s -> videoTarget = VideoTarget(v, s) },
+                            onOpenVideo = { v, s, q -> videoTarget = VideoTarget(v, s, q) },
                             onToggleVideoBookmark = viewModel::toggleVideoBookmark,
                             onPlayTracks = viewModel::playTracks
                         )
@@ -225,6 +264,11 @@ fun GkdApp(
                             onSetLang = viewModel::setLang,
                             onSetTheme = viewModel::setTheme,
                             onRefreshLive = { viewModel.refreshLive(silent = false) },
+                            onOpenBook = { book ->
+                                selectedBook = book
+                                selectedTab = 1
+                            },
+                            onOpenVideo = { v, s -> videoTarget = VideoTarget(v, s) },
                             onOpenWeb = { u, title -> webTarget = WebTarget(u, title) }
                         )
                     }

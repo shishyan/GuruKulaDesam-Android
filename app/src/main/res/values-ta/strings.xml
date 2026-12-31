@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">குரு குல தேசம்</string>
+    <string name="widget_kural_desc">உங்கள் முகப்புத் திரையில் தினசரி திருக்குறள்.</string>
 </resources>

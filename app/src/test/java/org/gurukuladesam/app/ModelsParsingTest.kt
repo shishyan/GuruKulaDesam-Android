@@ -54,5 +54,23 @@ class ModelsParsingTest {
 
         val videos = json.decodeFromString<BookVideosPayload>(seedFile("book_videos.json"))
         assertTrue("Expected book video series", videos.books.size >= 10)
+
+        // Verify cover URL, stream URL, and duration helpers
+        val bookA = books.first { it.key == "A" }
+        assertTrue(
+            "Cover URL must use https://gurukuladesam.org/",
+            bookA.coverUrl(org.gurukuladesam.app.data.model.AppLang.TA).orEmpty()
+                .startsWith("https://gurukuladesam.org/")
+        )
+        val firstTrack = vault.driveAudioAlbums.first().tracks.first()
+        assertTrue(
+            "Stream URL must proxy through gdrive-audio",
+            firstTrack.streamUrl.startsWith("https://gurukuladesam.org/api/gdrive-audio/")
+        )
+        val sampleVideo = vault.playlists.first { it.items.any { v -> v.durationSec > 0 } }
+            .items.first { it.durationSec > 0 }
+        assertTrue("Duration must format as m:ss or h:mm:ss", sampleVideo.formattedDuration.contains(":"))
+        val matchedChapters = kural.chapters.count { it.matchedYoutubeId != null }
+        assertTrue("Expected matched Thirukkural YouTube songs, got $matchedChapters", matchedChapters > 50)
     }
 }

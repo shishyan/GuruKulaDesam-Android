@@ -70,13 +70,14 @@ fun MediaScreen(
     prefs: UserPrefs,
     selectedPlaylist: MediaPlaylist?,
     onSelectPlaylist: (MediaPlaylist?) -> Unit,
-    onOpenVideo: (MediaVideoItem, String) -> Unit,
+    onOpenVideo: (MediaVideoItem, String, List<MediaVideoItem>) -> Unit,
     onToggleVideoBookmark: (String) -> Unit,
     onPlayTracks: (List<PlayerTrack>, Int) -> Unit
 ) {
     val t = uiText(prefs.lang)
     var tabIdx by remember { mutableIntStateOf(0) }
     var channelFilter by remember { mutableStateOf("gkd") }
+    var categoryFilter by remember { mutableStateOf("all") }
     var query by remember { mutableStateOf("") }
     var selectedAlbum by remember { mutableStateOf<DriveAudioAlbum?>(null) }
     var selectedMusicRelease by remember { mutableStateOf<YtMusicRelease?>(null) }
@@ -88,20 +89,30 @@ fun MediaScreen(
         "karmicgenie" to "@karmicgenie",
         "influenzian" to "@influenzian"
     )
+    val categoryChips = listOf(
+        "all" to t.all,
+        "devotional_songs" to if (prefs.lang == AppLang.TA) "பக்திப் பாடல்" else "Songs",
+        "thirukkural" to if (prefs.lang == AppLang.TA) "திருக்குறள்" else "Thirukkural",
+        "tamil_series" to if (prefs.lang == AppLang.TA) "தொடர்கள்" else "Series",
+        "thala_varalaru" to if (prefs.lang == AppLang.TA) "தல வரலாறு" else "Temples",
+        "meditation_audio" to if (prefs.lang == AppLang.TA) "தியானம்" else "Meditation",
+        "operating_manuals" to "Manuals"
+    )
 
-    val filteredPlaylists = remember(mv.playlists, channelFilter, query) {
+    val filteredPlaylists = remember(mv.playlists, channelFilter, categoryFilter, query) {
         val q = query.trim().lowercase()
         mv.playlists.filter { pl ->
             val chOk = channelFilter == "all" || pl.channel == channelFilter
+            val catOk = categoryFilter == "all" || pl.category == categoryFilter
             val qOk = q.isEmpty() || pl.title.lowercase().contains(q) || pl.catEn.lowercase().contains(q) || pl.catTa.lowercase().contains(q)
-            chOk && qOk
+            chOk && catOk && qOk
         }
     }
 
-    val filteredVideos = remember(mv.playlists, channelFilter, query) {
+    val filteredVideos = remember(mv.playlists, channelFilter, categoryFilter, query) {
         val q = query.trim().lowercase()
         mv.playlists
-            .filter { channelFilter == "all" || it.channel == channelFilter }
+            .filter { (channelFilter == "all" || it.channel == channelFilter) && (categoryFilter == "all" || it.category == categoryFilter) }
             .flatMap { pl -> pl.items.map { it to pl.title } }
             .distinctBy { it.first.ytId }
             .filter { (v, plTitle) ->
@@ -156,6 +167,18 @@ fun MediaScreen(
                     FilterChip(
                         selected = channelFilter == key,
                         onClick = { channelFilter = key },
+                        label = { Text(label) }
+                    )
+                }
+            }
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(categoryChips) { (key, label) ->
+                    FilterChip(
+                        selected = categoryFilter == key,
+                        onClick = { categoryFilter = key },
                         label = { Text(label) }
                     )
                 }
@@ -232,7 +255,7 @@ fun MediaScreen(
                         subtitle = plTitle,
                         isBookmarked = prefs.bookmarkedVideos.contains(video.ytId),
                         onToggleBookmark = { onToggleVideoBookmark(video.ytId) },
-                        onClick = { onOpenVideo(video, plTitle) }
+                        onClick = { onOpenVideo(video, plTitle, filteredVideos.map { it.first }) }
                     )
                 }
             }
@@ -329,7 +352,7 @@ fun MediaScreen(
             onToggleVideoBookmark = onToggleVideoBookmark,
             onOpenVideo = { v ->
                 onSelectPlaylist(null)
-                onOpenVideo(v, selectedPlaylist.title)
+                onOpenVideo(v, selectedPlaylist.title, selectedPlaylist.items)
             }
         )
     }
@@ -342,7 +365,7 @@ fun MediaScreen(
             onToggleVideoBookmark = onToggleVideoBookmark,
             onOpenVideo = { v ->
                 selectedMusicRelease = null
-                onOpenVideo(v, release.title)
+                onOpenVideo(v, release.title, release.tracks)
             }
         )
     }

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
@@ -43,6 +44,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 fun ReaderWebScreen(
     url: String,
     title: String,
+    onPlayAudio: (() -> Unit)? = null,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -75,6 +77,15 @@ fun ReaderWebScreen(
                 }
             },
             actions = {
+                if (onPlayAudio != null) {
+                    IconButton(onClick = onPlayAudio) {
+                        Icon(
+                            imageVector = Icons.Filled.Headphones,
+                            contentDescription = "Listen audiobook",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
                 IconButton(onClick = { webViewRef?.reload() }) {
                     Icon(Icons.Filled.Refresh, contentDescription = "Reload")
                 }
@@ -117,7 +128,7 @@ fun ReaderWebScreen(
                         settings.mediaPlaybackRequiresUserGesture = false
                         settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                         settings.cacheMode = WebSettings.LOAD_DEFAULT
-                        settings.userAgentString = settings.userAgentString + " GuruKulaDesamApp/1.0"
+                        settings.userAgentString = settings.userAgentString + " GuruKulaDesamApp/1.1"
                         webViewClient = object : WebViewClient() {
                             override fun onPageStarted(view: WebView?, u: String?, favicon: Bitmap?) {
                                 if (u != null) currentUrl = u

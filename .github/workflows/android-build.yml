@@ -53,28 +53,33 @@ jobs:
       - name: Build Debug APK
         env:
           VERSION_CODE: ${{ github.run_number }}
-          VERSION_NAME: 1.0.${{ github.run_number }}
+          VERSION_NAME: 1.1.${{ github.run_number }}
         run: ./gradlew assembleDebug --stacktrace
 
-      - name: Build Release AAB
+      - name: Build Signed Release APK & AAB
         env:
           VERSION_CODE: ${{ github.run_number }}
-          VERSION_NAME: 1.0.${{ github.run_number }}
+          VERSION_NAME: 1.1.${{ github.run_number }}
           ANDROID_KEYSTORE_PATH: ${{ steps.keystore.outputs.path }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: ./gradlew bundleRelease --stacktrace
+        run: ./gradlew assembleRelease bundleRelease --stacktrace
 
       - name: Prepare APK & AAB artifacts
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk gurukuladesam-latest.apk
+          cp app/build/outputs/apk/debug/app-debug.apk gurukuladesam-debug.apk
+          REL_APK=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
+          cp "$REL_APK" gurukuladesam-release.apk
+          cp "$REL_APK" gurukuladesam-latest.apk
           AAB_PATH=$(ls app/build/outputs/bundle/release/*.aab | head -n 1)
           cp "$AAB_PATH" gurukuladesam-release.aab
-          ls -lh gurukuladesam-latest.apk gurukuladesam-release.aab
+          ls -lh gurukuladesam-release.apk gurukuladesam-debug.apk gurukuladesam-release.aab
           if [ "${{ steps.keystore.outputs.configured }}" = "true" ]; then
             echo "Verifying AAB signature..."
-            jarsigner -verify -verbose gurukuladesam-release.aab | tail -n 10
+            jarsigner -verify -verbose gurukuladesam-release.aab | tail -n 8
+            echo "Verifying Release APK signature..."
+            "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose gurukuladesam-release.apk | head -n 12
           fi
 
       - name: Upload APK & AAB workflow artifacts
@@ -82,6 +87,7 @@ jobs:
         with:
           name: gurukuladesam-android-${{ github.run_number }}
           path: |
+            gurukuladesam-release.apk
             gurukuladesam-latest.apk
             gurukuladesam-release.aab
           retention-days: 30
@@ -91,12 +97,13 @@ jobs:
         uses: ncipollo/release-action@v1
         with:
           tag: android-latest
-          name: Guru Kula Desam Android (Latest Build)
+          name: Guru Kula Desam Android v1.1 (Latest Signed Build)
           body: |
-            Automated build from `shishyan/GuruKulaDesam-Android` (`${{ github.sha }}`).
-            - **APK**: `gurukuladesam-latest.apk` (installable preview)
-            - **AAB**: `gurukuladesam-release.aab` (Google Play bundle, API 36)
+            Automated signed build from `shishyan/GuruKulaDesam-Android` (`${{ github.sha }}`).
+            - **Release APK (install on phone)**: `gurukuladesam-release.apk` (also mirrored as `gurukuladesam-latest.apk`, R8-optimized & signed!)
+            - **Play Store AAB**: `gurukuladesam-release.aab` (Android 16 / API 36, signed with `gkd-upload`)
           artifacts: |
+            gurukuladesam-release.apk
             gurukuladesam-latest.apk
             gurukuladesam-release.aab
           allowUpdates: true

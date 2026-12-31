@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
@@ -24,7 +25,6 @@ import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Policy
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Warning
@@ -32,21 +32,34 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.gurukuladesam.app.BuildConfig
 import org.gurukuladesam.app.data.model.AppLang
+import org.gurukuladesam.app.data.model.BookItem
+import org.gurukuladesam.app.data.model.MediaVideoItem
 import org.gurukuladesam.app.data.model.ThemePref
 import org.gurukuladesam.app.data.prefs.UserPrefs
 import org.gurukuladesam.app.ui.MainUiState
@@ -59,10 +72,16 @@ fun ExploreScreen(
     onSetLang: (AppLang) -> Unit,
     onSetTheme: (ThemePref) -> Unit,
     onRefreshLive: () -> Unit,
+    onOpenBook: (BookItem) -> Unit,
+    onOpenVideo: (MediaVideoItem, String) -> Unit,
     onOpenWeb: (String, String) -> Unit
 ) {
     val t = uiText(prefs.lang)
     val context = LocalContext.current
+    var showSavedSheet by remember { mutableStateOf(false) }
+
+    val totalSaved = prefs.bookmarkedBooks.size + prefs.bookmarkedVideos.size +
+        prefs.bookmarkedKurals.size + prefs.bookmarkedCourses.size
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -132,16 +151,26 @@ fun ExploreScreen(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.Bookmark, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.width(8.dp))
-                        Text(t.saved, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showSavedSheet = true },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.Bookmark, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.width(8.dp))
+                            Text("${t.saved} ($totalSaved)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        }
+                        Icon(Icons.Filled.ChevronRight, contentDescription = "Open saved")
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(
                         "${prefs.bookmarkedBooks.size} books • ${prefs.bookmarkedVideos.size} videos • ${prefs.bookmarkedKurals.size} kurals • ${prefs.bookmarkedCourses.size} courses",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.clickable { showSavedSheet = true }
                     )
                     Spacer(Modifier.height(12.dp))
                     Button(
@@ -204,8 +233,8 @@ fun ExploreScreen(
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/@guru-kula-desam")))
                     }
                     HorizontalDivider()
-                    PortalLinkRow(Icons.Filled.Policy, "Privacy Policy & About") {
-                        onOpenWeb("https://gurukuladesam.org/about/", "About Guru Kula Desam")
+                    PortalLinkRow(Icons.Filled.Policy, "Privacy Policy") {
+                        onOpenWeb("https://shishyan.github.io/GuruKulaDesam-Android/privacy-policy.html", "Privacy Policy")
                     }
                 }
             }
@@ -260,6 +289,144 @@ fun ExploreScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 4.dp)
             )
+        }
+    }
+
+    if (showSavedSheet) {
+        SavedItemsSheet(
+            uiState = uiState,
+            prefs = prefs,
+            onDismiss = { showSavedSheet = false },
+            onOpenBook = { b ->
+                showSavedSheet = false
+                onOpenBook(b)
+            },
+            onOpenVideo = { v, s ->
+                showSavedSheet = false
+                onOpenVideo(v, s)
+            },
+            onOpenWeb = { u, title ->
+                showSavedSheet = false
+                onOpenWeb(u, title)
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SavedItemsSheet(
+    uiState: MainUiState,
+    prefs: UserPrefs,
+    onDismiss: () -> Unit,
+    onOpenBook: (BookItem) -> Unit,
+    onOpenVideo: (MediaVideoItem, String) -> Unit,
+    onOpenWeb: (String, String) -> Unit
+) {
+    var tab by remember { mutableIntStateOf(0) }
+    val savedBooks = remember(uiState.bundle.books, prefs.bookmarkedBooks) {
+        uiState.bundle.books.filter { prefs.bookmarkedBooks.contains(it.key) }
+    }
+    val savedVideos = remember(uiState.bundle.mediaVault.playlists, prefs.bookmarkedVideos) {
+        uiState.bundle.mediaVault.playlists
+            .flatMap { pl -> pl.items.map { it to pl.title } }
+            .distinctBy { it.first.ytId }
+            .filter { prefs.bookmarkedVideos.contains(it.first.ytId) }
+    }
+    val savedKurals = remember(uiState.bundle.thirukkural.chapters, prefs.bookmarkedKurals) {
+        uiState.bundle.thirukkural.chapters
+            .flatMap { ch -> ch.kurals.map { ch.adhikaramTa to it } }
+            .filter { prefs.bookmarkedKurals.contains(it.second.num.toString()) }
+    }
+    val savedCourses = remember(uiState.bundle.counseling.courses, prefs.bookmarkedCourses) {
+        uiState.bundle.counseling.courses.filter { prefs.bookmarkedCourses.contains(it.id) }
+    }
+
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                "Saved Library",
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
+            )
+            TabRow(selectedTabIndex = tab) {
+                listOf(
+                    "Books (${savedBooks.size})",
+                    "Videos (${savedVideos.size})",
+                    "Kurals (${savedKurals.size})",
+                    "Courses (${savedCourses.size})"
+                ).forEachIndexed { idx, label ->
+                    Tab(
+                        selected = tab == idx,
+                        onClick = { tab = idx },
+                        text = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    )
+                }
+            }
+            LazyColumn(
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                when (tab) {
+                    0 -> {
+                        if (savedBooks.isEmpty()) item { EmptySavedText("No saved books yet. Tap the bookmark icon on any book.") }
+                        items(savedBooks, key = { it.key }) { book ->
+                            SavedRow(book.localizedTitle(prefs.lang), "${book.tierLabel} • ${book.chapters} ch") { onOpenBook(book) }
+                        }
+                    }
+                    1 -> {
+                        if (savedVideos.isEmpty()) item { EmptySavedText("No saved videos yet. Bookmark any video in Media.") }
+                        items(savedVideos, key = { it.first.ytId }) { (v, pl) ->
+                            SavedRow(v.title, pl) { onOpenVideo(v, pl) }
+                        }
+                    }
+                    2 -> {
+                        if (savedKurals.isEmpty()) item { EmptySavedText("No saved Kurals yet. Bookmark your favorites from Home or Courses.") }
+                        items(savedKurals, key = { it.second.num }) { (adh, k) ->
+                            SavedRow("#${k.num} — $adh", "${k.line1}\n${k.line2}") {
+                                onOpenWeb("https://gurukuladesam.org/thirukkural/", adh)
+                            }
+                        }
+                    }
+                    3 -> {
+                        if (savedCourses.isEmpty()) item { EmptySavedText("No saved counseling courses yet.") }
+                        items(savedCourses, key = { it.id }) { c ->
+                            SavedRow(c.localizedTitle(prefs.lang), c.localizedCategory(prefs.lang)) {
+                                onOpenWeb(c.webUrl, c.localizedTitle(prefs.lang))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptySavedText(msg: String) {
+    Text(
+        text = msg,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(vertical = 20.dp)
+    )
+}
+
+@Composable
+private fun SavedRow(title: String, subtitle: String, onClick: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        tonalElevation = 2.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (subtitle.isNotBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }
