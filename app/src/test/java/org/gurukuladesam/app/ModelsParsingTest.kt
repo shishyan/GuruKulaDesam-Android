@@ -1,0 +1,58 @@
+package org.gurukuladesam.app
+
+import kotlinx.serialization.json.Json
+import org.gurukuladesam.app.data.model.AcademyPayload
+import org.gurukuladesam.app.data.model.BookAudioPayload
+import org.gurukuladesam.app.data.model.BookItem
+import org.gurukuladesam.app.data.model.BookVideosPayload
+import org.gurukuladesam.app.data.model.CharacterCoursesPayload
+import org.gurukuladesam.app.data.model.MediaVault
+import org.gurukuladesam.app.data.model.ThirukkuralIndex
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+class ModelsParsingTest {
+    private val json = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+        coerceInputValues = true
+    }
+
+    private fun seedFile(name: String): String {
+        val candidates = listOf(
+            File("src/main/assets/seed/$name"),
+            File("app/src/main/assets/seed/$name")
+        )
+        val file = candidates.firstOrNull { it.exists() }
+            ?: error("Missing seed file $name")
+        return file.readText(Charsets.UTF_8)
+    }
+
+    @Test
+    fun allSeedJsonFilesDeserializeCleanly() {
+        val books = json.decodeFromString<List<BookItem>>(seedFile("library_index.json"))
+        assertTrue("Expected 400+ books, got ${books.size}", books.size > 400)
+        assertTrue("Expected Upanishads tier mapped", books.any { it.tierLabel == "Upanishads" })
+
+        val vault = json.decodeFromString<MediaVault>(seedFile("media_vault.json"))
+        assertTrue("Expected playlists", vault.playlists.size > 20)
+        assertTrue("Expected audio albums", vault.driveAudioAlbums.isNotEmpty())
+        assertTrue("Expected yt music releases", vault.ytMusicReleases.size > 50)
+
+        val kural = json.decodeFromString<ThirukkuralIndex>(seedFile("thirukkural_133_index.json"))
+        assertTrue("Expected 133 chapters", kural.chapters.size == 133)
+
+        val courses = json.decodeFromString<CharacterCoursesPayload>(seedFile("character_courses.json"))
+        assertTrue("Expected 100+ courses", courses.courses.size >= 100)
+
+        val academy = json.decodeFromString<AcademyPayload>(seedFile("academy_levels.json"))
+        assertTrue("Expected 7 levels", academy.levels.size == 7)
+
+        val audio = json.decodeFromString<BookAudioPayload>(seedFile("book_audio.json"))
+        assertTrue("Expected audiobook series", audio.books.size >= 15)
+
+        val videos = json.decodeFromString<BookVideosPayload>(seedFile("book_videos.json"))
+        assertTrue("Expected book video series", videos.books.size >= 10)
+    }
+}

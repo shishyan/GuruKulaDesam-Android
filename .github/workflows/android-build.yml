@@ -1,0 +1,100 @@
+name: Build Android APK & AAB
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gkd-android-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-36 build-tools;36.0.0"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Ensure Gradle wrapper is executable
+        run: chmod +x gradlew
+
+      - name: Run unit tests (verify seed JSON schemas)
+        run: ./gradlew testDebugUnitTest --stacktrace
+
+      - name: Decode release keystore if configured
+        id: keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/gkd-release.jks"
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+            echo "path=$RUNNER_TEMP/gkd-release.jks" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build Debug APK
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: 1.0.${{ github.run_number }}
+        run: ./gradlew assembleDebug --stacktrace
+
+      - name: Build Release AAB
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: 1.0.${{ github.run_number }}
+          ANDROID_KEYSTORE_PATH: ${{ steps.keystore.outputs.path }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew bundleRelease --stacktrace
+
+      - name: Prepare APK & AAB artifacts
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk gurukuladesam-latest.apk
+          AAB_PATH=$(ls app/build/outputs/bundle/release/*.aab | head -n 1)
+          cp "$AAB_PATH" gurukuladesam-release.aab
+          ls -lh gurukuladesam-latest.apk gurukuladesam-release.aab
+
+      - name: Upload APK & AAB workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: gurukuladesam-android-${{ github.run_number }}
+          path: |
+            gurukuladesam-latest.apk
+            gurukuladesam-release.aab
+          retention-days: 30
+
+      - name: Publish latest APK to GitHub Releases
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: ncipollo/release-action@v1
+        with:
+          tag: android-latest
+          name: Guru Kula Desam Android (Latest Build)
+          body: |
+            Automated build from `shishyan/GuruKulaDesam-Android` (`${{ github.sha }}`).
+            - **APK**: `gurukuladesam-latest.apk` (installable preview)
+            - **AAB**: `gurukuladesam-release.aab` (Google Play bundle, API 36)
+          artifacts: |
+            gurukuladesam-latest.apk
+            gurukuladesam-release.aab
+          allowUpdates: true
+          replacesArtifacts: true
+          makeLatest: true
