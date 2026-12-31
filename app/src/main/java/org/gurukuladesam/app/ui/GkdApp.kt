@@ -49,7 +49,13 @@ import org.gurukuladesam.app.ui.strings.uiText
 import org.gurukuladesam.app.ui.theme.GuruKulaDesamTheme
 
 private data class NavItem(val label: String, val icon: ImageVector)
-private data class WebTarget(val url: String, val title: String, val audioBook: BookItem? = null)
+private data class WebTarget(
+    val url: String,
+    val title: String,
+    val audioBook: BookItem? = null,
+    val bookModeUrl: String? = null,
+    val webModeUrl: String? = null
+)
 private data class VideoTarget(
     val video: MediaVideoItem,
     val seriesTitle: String,
@@ -91,6 +97,8 @@ fun GkdApp(
                     ReaderWebScreen(
                         url = target.url,
                         title = target.title,
+                        bookModeUrl = target.bookModeUrl,
+                        webModeUrl = target.webModeUrl,
                         onPlayAudio = audioAction,
                         onBack = { webTarget = null }
                     )
@@ -118,8 +126,13 @@ fun GkdApp(
             return@GuruKulaDesamTheme
         }
 
-        // Full-screen Video Player overlay (with Up Next playlist queue)
+        // Full-screen Video Player overlay (pauses background audio cleanly & supports Up Next queue)
         videoTarget?.let { target ->
+            LaunchedEffect(target.video.ytId) {
+                if (playerState.isPlaying) {
+                    viewModel.audioPlayer.togglePlayPause()
+                }
+            }
             VideoPlayerScreen(
                 video = target.video,
                 seriesTitle = target.seriesTitle,
@@ -225,9 +238,11 @@ fun GkdApp(
                             onOpenReader = { book ->
                                 viewModel.markBookOpened(book.key)
                                 webTarget = WebTarget(
-                                    url = book.readerUrl(prefs.lang),
+                                    url = book.readerUrl(prefs.lang, view = "book"),
                                     title = book.localizedTitle(prefs.lang),
-                                    audioBook = book
+                                    audioBook = book,
+                                    bookModeUrl = book.readerUrl(prefs.lang, view = "book"),
+                                    webModeUrl = book.readerUrl(prefs.lang, view = "web")
                                 )
                             },
                             onPlayBookAudio = viewModel::playBookAudio,

@@ -62,6 +62,12 @@ class ModelsParsingTest {
             bookA.coverUrl(org.gurukuladesam.app.data.model.AppLang.TA).orEmpty()
                 .startsWith("https://gurukuladesam.org/")
         )
+        assertTrue(
+            "Reader URL must use clean mobile embed=1 flipbook mode by default",
+            bookA.readerUrl(org.gurukuladesam.app.data.model.AppLang.EN).let {
+                it.contains("embed=1") && it.contains("view=book")
+            }
+        )
         val firstTrack = vault.driveAudioAlbums.first().tracks.first()
         assertTrue(
             "Stream URL must proxy through gdrive-audio",

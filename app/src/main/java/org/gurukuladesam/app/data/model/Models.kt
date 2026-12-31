@@ -73,8 +73,8 @@ data class BookItem(
         return if (clean.startsWith("http")) clean else "$baseUrl$clean"
     }
 
-    fun readerUrl(lang: AppLang): String =
-        "https://gurukuladesam.org/reader/?book=${key}&ch=1&view=web&lang=${lang.code}"
+    fun readerUrl(lang: AppLang, view: String = "book"): String =
+        "https://gurukuladesam.org/reader/?book=${key}&ch=1&view=${view}&lang=${lang.code}&embed=1"
 }
 
 @Serializable
