@@ -70,7 +70,12 @@ class ModelsParsingTest {
         val sampleVideo = vault.playlists.first { it.items.any { v -> v.durationSec > 0 } }
             .items.first { it.durationSec > 0 }
         assertTrue("Duration must format as m:ss or h:mm:ss", sampleVideo.formattedDuration.contains(":"))
-        val matchedChapters = kural.chapters.count { it.matchedYoutubeId != null }
-        assertTrue("Expected matched Thirukkural YouTube songs, got $matchedChapters", matchedChapters > 50)
+        val chRegex = Regex("""அதிகாரம்\s*(\d+)""")
+        val matchedChapters = vault.playlists
+            .filter { it.category == "thirukkural" || it.title.contains("திருக்குறள்") }
+            .flatMap { it.items }
+            .mapNotNull { chRegex.find(it.title)?.groupValues?.getOrNull(1)?.toIntOrNull() }
+            .toSet()
+        assertTrue("Expected matched Thirukkural YouTube chapters from media_vault, got ${matchedChapters.size}", matchedChapters.size >= 80)
     }
 }

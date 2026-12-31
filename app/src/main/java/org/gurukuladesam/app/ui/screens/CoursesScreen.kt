@@ -82,6 +82,21 @@ fun CoursesScreen(
     var query by remember { mutableStateOf("") }
     var expandedCh by remember { mutableStateOf<Int?>(1) }
 
+    val kuralSongByChapter = remember(uiState.bundle.mediaVault.playlists) {
+        val chRegex = Regex("""அதிகாரம்\s*(\d+)""")
+        buildMap {
+            uiState.bundle.mediaVault.playlists
+                .filter { it.category == "thirukkural" || it.title.contains("திருக்குறள்") }
+                .flatMap { it.items }
+                .forEach { video ->
+                    val chNum = chRegex.find(video.title)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                    if (chNum != null && !containsKey(chNum)) {
+                        put(chNum, video)
+                    }
+                }
+        }
+    }
+
     val kuralChapters = remember(uiState.bundle.thirukkural.chapters, query) {
         val q = query.trim().lowercase()
         uiState.bundle.thirukkural.chapters.filter { ch ->
@@ -190,11 +205,20 @@ fun CoursesScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                ch.matchedYoutubeId?.let { ytId ->
+                                val matchedSong = kuralSongByChapter[ch.ch]
+                                if (matchedSong != null) {
                                     IconButton(onClick = {
-                                        onOpenVideo(MediaVideoItem(ytId = ytId, title = "திருக்குறள் ${ch.ch}: ${ch.adhikaramTa}"), ch.paalTa)
+                                        onOpenVideo(matchedSong, ch.paalTa)
                                     }) {
                                         Icon(Icons.Filled.PlayArrow, contentDescription = "Listen song", tint = MaterialTheme.colorScheme.primary)
+                                    }
+                                } else {
+                                    ch.matchedYoutubeId?.let { ytId ->
+                                        IconButton(onClick = {
+                                            onOpenVideo(MediaVideoItem(ytId = ytId, title = "திருக்குறள் ${ch.ch}: ${ch.adhikaramTa}"), ch.paalTa)
+                                        }) {
+                                            Icon(Icons.Filled.PlayArrow, contentDescription = "Listen song", tint = MaterialTheme.colorScheme.primary)
+                                        }
                                     }
                                 }
                                 Icon(
