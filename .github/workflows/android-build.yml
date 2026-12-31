@@ -72,6 +72,10 @@ jobs:
           AAB_PATH=$(ls app/build/outputs/bundle/release/*.aab | head -n 1)
           cp "$AAB_PATH" gurukuladesam-release.aab
           ls -lh gurukuladesam-latest.apk gurukuladesam-release.aab
+          if [ "${{ steps.keystore.outputs.configured }}" = "true" ]; then
+            echo "Verifying AAB signature..."
+            jarsigner -verify -verbose gurukuladesam-release.aab | tail -n 10
+          fi
 
       - name: Upload APK & AAB workflow artifacts
         uses: actions/upload-artifact@v4

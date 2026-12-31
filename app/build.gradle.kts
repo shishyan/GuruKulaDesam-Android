@@ -38,6 +38,7 @@ android {
         ) {
             create("release") {
                 storeFile = file(keystorePathEnv)
+                storeType = "PKCS12"
                 storePassword = keystorePasswordEnv
                 keyAlias = keyAliasEnv
                 keyPassword = keyPasswordEnv
