@@ -16,11 +16,13 @@ import org.gurukuladesam.app.data.model.KuralVerse
 import org.gurukuladesam.app.data.model.PlayerTrack
 import org.gurukuladesam.app.data.model.ThemePref
 import org.gurukuladesam.app.data.prefs.AppPrefs
+import org.gurukuladesam.app.data.prefs.ReadingLevel
 import org.gurukuladesam.app.data.prefs.UserPrefs
 import org.gurukuladesam.app.data.repo.GkdBundle
 import org.gurukuladesam.app.data.repo.GkdRepository
 import org.gurukuladesam.app.player.AudioPlayerController
 import org.gurukuladesam.app.player.AudioPlayerState
+import org.gurukuladesam.app.util.GkdSpeechHelper
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -37,7 +39,8 @@ data class MainUiState(
 class MainViewModel(
     private val repository: GkdRepository,
     private val appPrefs: AppPrefs,
-    val audioPlayer: AudioPlayerController
+    val audioPlayer: AudioPlayerController,
+    val speechHelper: GkdSpeechHelper
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MainUiState())
@@ -102,6 +105,11 @@ class MainViewModel(
 
     fun setLang(lang: AppLang) = viewModelScope.launch { appPrefs.setLang(lang) }
     fun setTheme(theme: ThemePref) = viewModelScope.launch { appPrefs.setTheme(theme) }
+    fun setSeniorMode(enabled: Boolean) = viewModelScope.launch { appPrefs.setSeniorMode(enabled) }
+    fun setFontScale(scale: Float) = viewModelScope.launch { appPrefs.setFontScale(scale) }
+    fun setReadingLevel(level: ReadingLevel) = viewModelScope.launch { appPrefs.setReadingLevel(level) }
+    fun speakTamil(text: String) = speechHelper.speak(text, languageTag = "ta-IN", rate = 0.80f)
+    fun speakEnglish(text: String) = speechHelper.speak(text, languageTag = "en-IN", rate = 0.88f)
     fun toggleBookBookmark(key: String) = viewModelScope.launch { appPrefs.toggleBookBookmark(key) }
     fun toggleVideoBookmark(ytId: String) = viewModelScope.launch { appPrefs.toggleVideoBookmark(ytId) }
     fun toggleKuralBookmark(num: Int) = viewModelScope.launch { appPrefs.toggleKuralBookmark(num) }
@@ -136,11 +144,12 @@ class MainViewModel(
         fun factory(
             repository: GkdRepository,
             prefs: AppPrefs,
-            audioPlayer: AudioPlayerController
+            audioPlayer: AudioPlayerController,
+            speechHelper: GkdSpeechHelper
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                return MainViewModel(repository, prefs, audioPlayer) as T
+                return MainViewModel(repository, prefs, audioPlayer, speechHelper) as T
             }
         }
     }

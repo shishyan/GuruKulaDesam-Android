@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -30,13 +31,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.gurukuladesam.app.data.model.BookItem
 import org.gurukuladesam.app.data.model.MediaPlaylist
 import org.gurukuladesam.app.data.model.MediaVideoItem
 import org.gurukuladesam.app.ui.components.FullAudioPlayerSheet
+import org.gurukuladesam.app.ui.components.GlobalSearchSheet
 import org.gurukuladesam.app.ui.components.MiniAudioPlayerBar
 import org.gurukuladesam.app.ui.screens.CoursesScreen
 import org.gurukuladesam.app.ui.screens.ExploreScreen
@@ -79,6 +83,7 @@ fun GkdApp(
     var selectedBook by remember { mutableStateOf<BookItem?>(null) }
     var selectedPlaylist by remember { mutableStateOf<MediaPlaylist?>(null) }
     var showFullPlayer by remember { mutableStateOf(false) }
+    var showGlobalSearch by remember { mutableStateOf(false) }
 
     LaunchedEffect(initialDeepLink) {
         if (!initialDeepLink.isNullOrBlank() && initialDeepLink.startsWith("https://gurukuladesam.org")) {
@@ -86,96 +91,29 @@ fun GkdApp(
         }
     }
 
-    GuruKulaDesamTheme(themePref = prefs.themePref) {
-        // Full-screen Reader overlay (with optional simultaneous Audiobook playback button)
-        webTarget?.let { target ->
-            val audioAction = target.audioBook?.takeIf { uiState.bundle.bookAudio.books.containsKey(it.key) }?.let { bk ->
-                { viewModel.playBookAudio(bk) }
-            }
-            Column(modifier = Modifier.fillMaxSize()) {
-                Box(modifier = Modifier.weight(1f)) {
-                    ReaderWebScreen(
-                        url = target.url,
-                        title = target.title,
-                        bookModeUrl = target.bookModeUrl,
-                        webModeUrl = target.webModeUrl,
-                        onPlayAudio = audioAction,
-                        onBack = { webTarget = null }
-                    )
-                }
-                if (playerState.currentTrack != null) {
-                    MiniAudioPlayerBar(
-                        state = playerState,
-                        onExpand = { showFullPlayer = true },
-                        onTogglePlay = viewModel.audioPlayer::togglePlayPause,
-                        onNext = viewModel.audioPlayer::next,
-                        onClose = viewModel.audioPlayer::dismiss
-                    )
-                }
-            }
-            if (showFullPlayer && playerState.currentTrack != null) {
-                FullAudioPlayerSheet(
-                    state = playerState,
-                    onDismiss = { showFullPlayer = false },
-                    onTogglePlay = viewModel.audioPlayer::togglePlayPause,
-                    onPrev = viewModel.audioPlayer::previous,
-                    onNext = viewModel.audioPlayer::next,
-                    onSeek = viewModel.audioPlayer::seekTo
-                )
-            }
-            return@GuruKulaDesamTheme
-        }
+    val baseDensity = LocalDensity.current
+    val scaledDensity = remember(baseDensity, prefs.fontScale) {
+        Density(baseDensity.density, baseDensity.fontScale * prefs.fontScale)
+    }
 
-        // Full-screen Video Player overlay (pauses background audio cleanly & supports Up Next queue)
-        videoTarget?.let { target ->
-            LaunchedEffect(target.video.ytId) {
-                if (playerState.isPlaying) {
-                    viewModel.audioPlayer.togglePlayPause()
+    CompositionLocalProvider(LocalDensity provides scaledDensity) {
+        GuruKulaDesamTheme(themePref = prefs.themePref) {
+            // Full-screen Reader overlay (with optional simultaneous Audiobook playback button)
+            webTarget?.let { target ->
+                val audioAction = target.audioBook?.takeIf { uiState.bundle.bookAudio.books.containsKey(it.key) }?.let { bk ->
+                    { viewModel.playBookAudio(bk) }
                 }
-            }
-            VideoPlayerScreen(
-                video = target.video,
-                seriesTitle = target.seriesTitle,
-                queue = target.queue,
-                lang = prefs.lang,
-                bookmarkedIds = prefs.bookmarkedVideos,
-                isBookmarked = prefs.bookmarkedVideos.contains(target.video.ytId),
-                onToggleBookmark = { viewModel.toggleVideoBookmark(target.video.ytId) },
-                onToggleQueueItemBookmark = viewModel::toggleVideoBookmark,
-                onSelectVideo = { next -> videoTarget = target.copy(video = next) },
-                onBack = { videoTarget = null }
-            )
-            return@GuruKulaDesamTheme
-        }
-
-        val navItems = listOf(
-            NavItem(t.navHome, Icons.Filled.Home),
-            NavItem(t.navLibrary, Icons.Filled.LibraryBooks),
-            NavItem(t.navMedia, Icons.Filled.PlayCircle),
-            NavItem(t.navCourses, Icons.Filled.School),
-            NavItem(t.navMore, Icons.Filled.Explore)
-        )
-
-        Scaffold(
-            topBar = {
-                if (selectedTab != 0) {
-                    TopAppBar(
-                        title = {
-                            Text(
-                                text = navItems[selectedTab].label,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = MaterialTheme.colorScheme.background
+                Column(modifier = Modifier.fillMaxSize()) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        ReaderWebScreen(
+                            url = target.url,
+                            title = target.title,
+                            bookModeUrl = target.bookModeUrl,
+                            webModeUrl = target.webModeUrl,
+                            onPlayAudio = audioAction,
+                            onBack = { webTarget = null }
                         )
-                    )
-                }
-            },
-            bottomBar = {
-                Column {
+                    }
                     if (playerState.currentTrack != null) {
                         MiniAudioPlayerBar(
                             state = playerState,
@@ -185,121 +123,228 @@ fun GkdApp(
                             onClose = viewModel.audioPlayer::dismiss
                         )
                     }
-                    NavigationBar {
-                        navItems.forEachIndexed { idx, item ->
-                            NavigationBarItem(
-                                selected = selectedTab == idx,
-                                onClick = { selectedTab = idx },
-                                icon = { Icon(item.icon, contentDescription = item.label) },
-                                label = { Text(item.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                }
+                if (showFullPlayer && playerState.currentTrack != null) {
+                    FullAudioPlayerSheet(
+                        state = playerState,
+                        onDismiss = { showFullPlayer = false },
+                        onTogglePlay = viewModel.audioPlayer::togglePlayPause,
+                        onPrev = viewModel.audioPlayer::previous,
+                        onNext = viewModel.audioPlayer::next,
+                        onSeek = viewModel.audioPlayer::seekTo,
+                        onSetSpeed = viewModel.audioPlayer::setPlaybackSpeed,
+                        onSetSleepTimer = viewModel.audioPlayer::setSleepTimerMinutes
+                    )
+                }
+                return@GuruKulaDesamTheme
+            }
+
+            // Full-screen Video Player overlay (pauses background audio cleanly & supports Up Next queue)
+            videoTarget?.let { target ->
+                LaunchedEffect(target.video.ytId) {
+                    if (playerState.isPlaying) {
+                        viewModel.audioPlayer.togglePlayPause()
+                    }
+                }
+                VideoPlayerScreen(
+                    video = target.video,
+                    seriesTitle = target.seriesTitle,
+                    queue = target.queue,
+                    lang = prefs.lang,
+                    bookmarkedIds = prefs.bookmarkedVideos,
+                    isBookmarked = prefs.bookmarkedVideos.contains(target.video.ytId),
+                    onToggleBookmark = { viewModel.toggleVideoBookmark(target.video.ytId) },
+                    onToggleQueueItemBookmark = viewModel::toggleVideoBookmark,
+                    onSelectVideo = { next -> videoTarget = target.copy(video = next) },
+                    onBack = { videoTarget = null }
+                )
+                return@GuruKulaDesamTheme
+            }
+
+            val navItems = listOf(
+                NavItem(t.navHome, Icons.Filled.Home),
+                NavItem(t.navLibrary, Icons.Filled.LibraryBooks),
+                NavItem(t.navMedia, Icons.Filled.PlayCircle),
+                NavItem(t.navCourses, Icons.Filled.School),
+                NavItem(t.navMore, Icons.Filled.Explore)
+            )
+
+            Scaffold(
+                topBar = {
+                    if (selectedTab != 0) {
+                        TopAppBar(
+                            title = {
+                                Text(
+                                    text = navItems[selectedTab].label,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            colors = TopAppBarDefaults.topAppBarColors(
+                                containerColor = MaterialTheme.colorScheme.background
+                            )
+                        )
+                    }
+                },
+                bottomBar = {
+                    Column {
+                        if (playerState.currentTrack != null) {
+                            MiniAudioPlayerBar(
+                                state = playerState,
+                                onExpand = { showFullPlayer = true },
+                                onTogglePlay = viewModel.audioPlayer::togglePlayPause,
+                                onNext = viewModel.audioPlayer::next,
+                                onClose = viewModel.audioPlayer::dismiss
+                            )
+                        }
+                        NavigationBar {
+                            navItems.forEachIndexed { idx, item ->
+                                NavigationBarItem(
+                                    selected = selectedTab == idx,
+                                    onClick = { selectedTab = idx },
+                                    icon = { Icon(item.icon, contentDescription = item.label) },
+                                    label = { Text(item.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                )
+                            }
+                        }
+                    }
+                }
+            ) { innerPadding ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                ) {
+                    if (uiState.isLoading) {
+                        CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                    } else {
+                        when (selectedTab) {
+                            0 -> HomeScreen(
+                                uiState = uiState,
+                                prefs = prefs,
+                                dailyKural = viewModel.dailyKural(),
+                                onNextKural = viewModel::nextDailyKural,
+                                onSpeakKural = viewModel::speakTamil,
+                                onToggleKuralBookmark = viewModel::toggleKuralBookmark,
+                                onSetReadingLevel = viewModel::setReadingLevel,
+                                onOpenSearch = { showGlobalSearch = true },
+                                onOpenBook = { book ->
+                                    selectedBook = book
+                                    selectedTab = 1
+                                },
+                                onOpenVideo = { v, s -> videoTarget = VideoTarget(v, s) },
+                                onToggleVideoBookmark = viewModel::toggleVideoBookmark,
+                                onOpenPlaylist = { pl ->
+                                    selectedPlaylist = pl
+                                    selectedTab = 2
+                                },
+                                onOpenWeb = { u, title -> webTarget = WebTarget(u, title) },
+                                onJumpLibrary = { selectedTab = 1 },
+                                onJumpMedia = { selectedTab = 2 },
+                                onJumpCourses = { selectedTab = 3 },
+                                onJumpExplore = { selectedTab = 4 }
+                            )
+
+                            1 -> LibraryScreen(
+                                uiState = uiState,
+                                prefs = prefs,
+                                selectedBook = selectedBook,
+                                onSelectBook = { selectedBook = it },
+                                onToggleBookBookmark = viewModel::toggleBookBookmark,
+                                onOpenReader = { book ->
+                                    viewModel.markBookOpened(book.key)
+                                    webTarget = WebTarget(
+                                        url = book.readerUrl(prefs.lang, view = "book"),
+                                        title = book.localizedTitle(prefs.lang),
+                                        audioBook = book,
+                                        bookModeUrl = book.readerUrl(prefs.lang, view = "book"),
+                                        webModeUrl = book.readerUrl(prefs.lang, view = "web")
+                                    )
+                                },
+                                onPlayBookAudio = viewModel::playBookAudio,
+                                onOpenVideo = { v, s -> videoTarget = VideoTarget(v, s) }
+                            )
+
+                            2 -> MediaScreen(
+                                uiState = uiState,
+                                prefs = prefs,
+                                selectedPlaylist = selectedPlaylist,
+                                onSelectPlaylist = { selectedPlaylist = it },
+                                onOpenVideo = { v, s, q -> videoTarget = VideoTarget(v, s, q) },
+                                onToggleVideoBookmark = viewModel::toggleVideoBookmark,
+                                onPlayTracks = viewModel::playTracks
+                            )
+
+                            3 -> CoursesScreen(
+                                uiState = uiState,
+                                prefs = prefs,
+                                onToggleKuralBookmark = viewModel::toggleKuralBookmark,
+                                onToggleCourseBookmark = viewModel::toggleCourseBookmark,
+                                onOpenVideo = { v, s -> videoTarget = VideoTarget(v, s) },
+                                onOpenWeb = { u, title -> webTarget = WebTarget(u, title) },
+                                onOpenBook = { book ->
+                                    selectedBook = book
+                                    selectedTab = 1
+                                },
+                                onPlayBookAudio = viewModel::playBookAudio
+                            )
+
+                            4 -> ExploreScreen(
+                                uiState = uiState,
+                                prefs = prefs,
+                                onSetLang = viewModel::setLang,
+                                onSetTheme = viewModel::setTheme,
+                                onSetSeniorMode = viewModel::setSeniorMode,
+                                onSetFontScale = viewModel::setFontScale,
+                                onSetReadingLevel = viewModel::setReadingLevel,
+                                onRefreshLive = { viewModel.refreshLive(silent = false) },
+                                onOpenBook = { book ->
+                                    selectedBook = book
+                                    selectedTab = 1
+                                },
+                                onOpenVideo = { v, s -> videoTarget = VideoTarget(v, s) },
+                                onOpenWeb = { u, title -> webTarget = WebTarget(u, title) }
                             )
                         }
                     }
                 }
             }
-        ) { innerPadding ->
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-            ) {
-                if (uiState.isLoading) {
-                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-                } else {
-                    when (selectedTab) {
-                        0 -> HomeScreen(
-                            uiState = uiState,
-                            prefs = prefs,
-                            dailyKural = viewModel.dailyKural(),
-                            onNextKural = viewModel::nextDailyKural,
-                            onToggleKuralBookmark = viewModel::toggleKuralBookmark,
-                            onOpenBook = { book ->
-                                selectedBook = book
-                                selectedTab = 1
-                            },
-                            onOpenVideo = { v, s -> videoTarget = VideoTarget(v, s) },
-                            onToggleVideoBookmark = viewModel::toggleVideoBookmark,
-                            onOpenPlaylist = { pl ->
-                                selectedPlaylist = pl
-                                selectedTab = 2
-                            },
-                            onOpenWeb = { u, title -> webTarget = WebTarget(u, title) },
-                            onJumpLibrary = { selectedTab = 1 },
-                            onJumpMedia = { selectedTab = 2 },
-                            onJumpCourses = { selectedTab = 3 }
-                        )
 
-                        1 -> LibraryScreen(
-                            uiState = uiState,
-                            prefs = prefs,
-                            selectedBook = selectedBook,
-                            onSelectBook = { selectedBook = it },
-                            onToggleBookBookmark = viewModel::toggleBookBookmark,
-                            onOpenReader = { book ->
-                                viewModel.markBookOpened(book.key)
-                                webTarget = WebTarget(
-                                    url = book.readerUrl(prefs.lang, view = "book"),
-                                    title = book.localizedTitle(prefs.lang),
-                                    audioBook = book,
-                                    bookModeUrl = book.readerUrl(prefs.lang, view = "book"),
-                                    webModeUrl = book.readerUrl(prefs.lang, view = "web")
-                                )
-                            },
-                            onPlayBookAudio = viewModel::playBookAudio,
-                            onOpenVideo = { v, s -> videoTarget = VideoTarget(v, s) }
-                        )
-
-                        2 -> MediaScreen(
-                            uiState = uiState,
-                            prefs = prefs,
-                            selectedPlaylist = selectedPlaylist,
-                            onSelectPlaylist = { selectedPlaylist = it },
-                            onOpenVideo = { v, s, q -> videoTarget = VideoTarget(v, s, q) },
-                            onToggleVideoBookmark = viewModel::toggleVideoBookmark,
-                            onPlayTracks = viewModel::playTracks
-                        )
-
-                        3 -> CoursesScreen(
-                            uiState = uiState,
-                            prefs = prefs,
-                            onToggleKuralBookmark = viewModel::toggleKuralBookmark,
-                            onToggleCourseBookmark = viewModel::toggleCourseBookmark,
-                            onOpenVideo = { v, s -> videoTarget = VideoTarget(v, s) },
-                            onOpenWeb = { u, title -> webTarget = WebTarget(u, title) },
-                            onOpenBook = { book ->
-                                selectedBook = book
-                                selectedTab = 1
-                            },
-                            onPlayBookAudio = viewModel::playBookAudio
-                        )
-
-                        4 -> ExploreScreen(
-                            uiState = uiState,
-                            prefs = prefs,
-                            onSetLang = viewModel::setLang,
-                            onSetTheme = viewModel::setTheme,
-                            onRefreshLive = { viewModel.refreshLive(silent = false) },
-                            onOpenBook = { book ->
-                                selectedBook = book
-                                selectedTab = 1
-                            },
-                            onOpenVideo = { v, s -> videoTarget = VideoTarget(v, s) },
-                            onOpenWeb = { u, title -> webTarget = WebTarget(u, title) }
-                        )
+            if (showGlobalSearch) {
+                GlobalSearchSheet(
+                    uiState = uiState,
+                    lang = prefs.lang,
+                    onDismiss = { showGlobalSearch = false },
+                    onOpenBook = { book ->
+                        selectedBook = book
+                        selectedTab = 1
+                    },
+                    onOpenVideo = { v, pl -> videoTarget = VideoTarget(v, pl) },
+                    onOpenChant = { ch ->
+                        webTarget = WebTarget(ch.readerUrl(prefs.lang), ch.localizedTitle(prefs.lang))
+                    },
+                    onOpenCourse = { c ->
+                        webTarget = WebTarget(c.webUrl, c.localizedTitle(prefs.lang))
+                    },
+                    onOpenKuralWeb = { adh ->
+                        webTarget = WebTarget("https://gurukuladesam.org/thirukkural/", adh)
                     }
-                }
+                )
             }
-        }
 
-        if (showFullPlayer && playerState.currentTrack != null) {
-            FullAudioPlayerSheet(
-                state = playerState,
-                onDismiss = { showFullPlayer = false },
-                onTogglePlay = viewModel.audioPlayer::togglePlayPause,
-                onPrev = viewModel.audioPlayer::previous,
-                onNext = viewModel.audioPlayer::next,
-                onSeek = viewModel.audioPlayer::seekTo
-            )
+            if (showFullPlayer && playerState.currentTrack != null) {
+                FullAudioPlayerSheet(
+                    state = playerState,
+                    onDismiss = { showFullPlayer = false },
+                    onTogglePlay = viewModel.audioPlayer::togglePlayPause,
+                    onPrev = viewModel.audioPlayer::previous,
+                    onNext = viewModel.audioPlayer::next,
+                    onSeek = viewModel.audioPlayer::seekTo,
+                    onSetSpeed = viewModel.audioPlayer::setPlaybackSpeed,
+                    onSetSleepTimer = viewModel.audioPlayer::setSleepTimerMinutes
+                )
+            }
         }
     }
 }

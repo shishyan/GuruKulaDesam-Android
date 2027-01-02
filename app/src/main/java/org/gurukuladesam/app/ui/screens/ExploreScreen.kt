@@ -40,6 +40,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -61,6 +62,7 @@ import org.gurukuladesam.app.data.model.AppLang
 import org.gurukuladesam.app.data.model.BookItem
 import org.gurukuladesam.app.data.model.MediaVideoItem
 import org.gurukuladesam.app.data.model.ThemePref
+import org.gurukuladesam.app.data.prefs.ReadingLevel
 import org.gurukuladesam.app.data.prefs.UserPrefs
 import org.gurukuladesam.app.ui.MainUiState
 import org.gurukuladesam.app.ui.strings.uiText
@@ -71,6 +73,9 @@ fun ExploreScreen(
     prefs: UserPrefs,
     onSetLang: (AppLang) -> Unit,
     onSetTheme: (ThemePref) -> Unit,
+    onSetSeniorMode: (Boolean) -> Unit,
+    onSetFontScale: (Float) -> Unit,
+    onSetReadingLevel: (ReadingLevel) -> Unit,
     onRefreshLive: () -> Unit,
     onOpenBook: (BookItem) -> Unit,
     onOpenVideo: (MediaVideoItem, String) -> Unit,
@@ -107,6 +112,68 @@ fun ExploreScreen(
                                 selected = prefs.lang == lang,
                                 onClick = { onSetLang(lang) },
                                 label = { Text(lang.shortLabel) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Senior Mode & Global Font Size
+        item {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (prefs.lang == AppLang.TA) "எளிய காட்சி (முதியோர் முறை)" else "Senior / Easy View Mode",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = if (prefs.lang == AppLang.TA) "பெரிய பட்டன்கள் & அமைதியான முகப்பு" else "Big calm buttons & easier reading",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(checked = prefs.seniorMode, onCheckedChange = onSetSeniorMode)
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = if (prefs.lang == AppLang.TA) "எழுத்து அளவு" else "App Text Size",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(1.0f to "A  100%", 1.15f to "A+ 115%", 1.30f to "A++ 130%").forEach { (sc, lbl) ->
+                            FilterChip(
+                                selected = kotlin.math.abs(prefs.fontScale - sc) < 0.03f,
+                                onClick = { onSetFontScale(sc) },
+                                label = { Text(lbl) }
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = if (prefs.lang == AppLang.TA) "வாசிப்பு நிலை" else "Reading Level",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        ReadingLevel.entries.forEach { lvl ->
+                            FilterChip(
+                                selected = prefs.readingLevel == lvl,
+                                onClick = { onSetReadingLevel(lvl) },
+                                label = { Text(lvl.label(prefs.lang)) }
                             )
                         }
                     }

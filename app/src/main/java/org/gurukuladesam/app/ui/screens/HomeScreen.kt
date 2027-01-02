@@ -1,6 +1,5 @@
 package org.gurukuladesam.app.ui.screens
 
-import android.content.Intent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -23,18 +22,25 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -58,26 +64,31 @@ import coil.compose.AsyncImage
 import org.gurukuladesam.app.R
 import org.gurukuladesam.app.data.model.AppLang
 import org.gurukuladesam.app.data.model.BookItem
+import org.gurukuladesam.app.data.model.KuralVerse
 import org.gurukuladesam.app.data.model.MediaPlaylist
 import org.gurukuladesam.app.data.model.MediaVideoItem
+import org.gurukuladesam.app.data.prefs.ReadingLevel
 import org.gurukuladesam.app.data.prefs.UserPrefs
 import org.gurukuladesam.app.ui.MainUiState
 import org.gurukuladesam.app.ui.components.BookCoverCard
 import org.gurukuladesam.app.ui.components.SectionHeader
 import org.gurukuladesam.app.ui.components.VideoRowCard
 import org.gurukuladesam.app.ui.strings.uiText
-import org.gurukuladesam.app.ui.theme.AntiqueGold
 import org.gurukuladesam.app.ui.theme.DeepCrimson
 import org.gurukuladesam.app.ui.theme.SacredCrimson
 import org.gurukuladesam.app.ui.theme.SoftGold
+import org.gurukuladesam.app.util.KuralShareCard
 
 @Composable
 fun HomeScreen(
     uiState: MainUiState,
     prefs: UserPrefs,
-    dailyKural: Pair<String, org.gurukuladesam.app.data.model.KuralVerse>?,
+    dailyKural: Pair<String, KuralVerse>?,
     onNextKural: () -> Unit,
+    onSpeakKural: (String) -> Unit,
     onToggleKuralBookmark: (Int) -> Unit,
+    onSetReadingLevel: (ReadingLevel) -> Unit,
+    onOpenSearch: () -> Unit,
     onOpenBook: (BookItem) -> Unit,
     onOpenVideo: (MediaVideoItem, String) -> Unit,
     onToggleVideoBookmark: (String) -> Unit,
@@ -85,7 +96,8 @@ fun HomeScreen(
     onOpenWeb: (String, String) -> Unit,
     onJumpLibrary: () -> Unit,
     onJumpMedia: () -> Unit,
-    onJumpCourses: () -> Unit
+    onJumpCourses: () -> Unit,
+    onJumpExplore: () -> Unit
 ) {
     val t = uiText(prefs.lang)
     val context = LocalContext.current
@@ -95,8 +107,14 @@ fun HomeScreen(
             .filter { it.channel == "gkd" && it.items.isNotEmpty() }
             .take(12)
     }
-    val featuredBooks = remember(books) {
-        books.filter { it.tierLabel in setOf("Pre-School", "School", "Sacred Lives") }.take(16)
+    val featuredBooks = remember(books, prefs.readingLevel) {
+        val list = when (prefs.readingLevel) {
+            ReadingLevel.KID -> books.filter { it.tierLabel in setOf("Pre-School", "School") }
+            ReadingLevel.FAMILY -> books.filter { it.tierLabel in setOf("Pre-School", "School", "Sacred Lives") }
+            ReadingLevel.SCHOLAR -> books.filter { it.tierLabel in setOf("UG", "PG", "PhD", "Upanishads", "Research") }
+            ReadingLevel.ALL -> books.filter { it.tierLabel in setOf("Pre-School", "School", "Sacred Lives") }
+        }
+        list.take(16).ifEmpty { books.take(16) }
     }
     val latestVideos = remember(uiState.bundle.mediaVault.playlists) {
         uiState.bundle.mediaVault.playlists
@@ -164,7 +182,54 @@ fun HomeScreen(
             }
         }
 
-        // Daily Thirukkural Wisdom Card
+        // Unified Search + Voice Search Bar
+        item {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 2.dp,
+                shadowElevation = 1.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                    .clickable(onClick = onOpenSearch)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Filled.Search, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = if (prefs.lang == AppLang.TA) "எல்லாவற்றிலும் தேடுக அல்லது பேசுக..." else "Search or speak: Ganesha, Kural, Yoga...",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Icon(Icons.Filled.Mic, contentDescription = "Voice search", tint = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+
+        // Reading Level Filter (Kids / Family / Scholar / All)
+        item {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(ReadingLevel.entries) { lvl ->
+                    FilterChip(
+                        selected = prefs.readingLevel == lvl,
+                        onClick = { onSetReadingLevel(lvl) },
+                        label = { Text(lvl.label(prefs.lang)) }
+                    )
+                }
+            }
+        }
+
+        // Daily Thirukkural Wisdom Card (with Read-Aloud TTS + WhatsApp Share Card)
         if (dailyKural != null) {
             item {
                 val (adhikaram, kural) = dailyKural
@@ -184,54 +249,63 @@ fun HomeScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "✦ ${t.dailyWisdom}  •  #${kural.num}",
+                                text = "✦ ${t.dailyWisdom} • #${kural.num}",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.weight(1f)
                             )
                             Row {
                                 IconButton(
+                                    onClick = { onSpeakKural("${kural.line1}. ${kural.line2}") },
+                                    modifier = Modifier.size(34.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.VolumeUp,
+                                        contentDescription = "Read aloud",
+                                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                }
+                                IconButton(
                                     onClick = { onToggleKuralBookmark(kural.num) },
-                                    modifier = Modifier.size(32.dp)
+                                    modifier = Modifier.size(34.dp)
                                 ) {
                                     Icon(
                                         imageVector = if (isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
                                         contentDescription = "Save kural",
                                         tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                        modifier = Modifier.size(18.dp)
+                                        modifier = Modifier.size(19.dp)
                                     )
                                 }
                                 IconButton(
                                     onClick = {
-                                        val shareText = "Thirukkural #${kural.num} ($adhikaram)\n${kural.line1}\n${kural.line2}\n— Guru Kula Desam (https://gurukuladesam.org)"
-                                        context.startActivity(
-                                            Intent.createChooser(
-                                                Intent(Intent.ACTION_SEND).apply {
-                                                    type = "text/plain"
-                                                    putExtra(Intent.EXTRA_TEXT, shareText)
-                                                },
-                                                "Share Thirukkural"
-                                            )
+                                        KuralShareCard.shareAsImage(
+                                            context = context,
+                                            kuralNum = kural.num,
+                                            adhikaram = adhikaram,
+                                            line1 = kural.line1,
+                                            line2 = kural.line2
                                         )
                                     },
-                                    modifier = Modifier.size(32.dp)
+                                    modifier = Modifier.size(34.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Filled.Share,
-                                        contentDescription = "Share kural",
+                                        contentDescription = "Share image card",
                                         tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                        modifier = Modifier.size(18.dp)
+                                        modifier = Modifier.size(19.dp)
                                     )
                                 }
                                 IconButton(
                                     onClick = onNextKural,
-                                    modifier = Modifier.size(32.dp)
+                                    modifier = Modifier.size(34.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Filled.Refresh,
                                         contentDescription = t.nextKural,
                                         tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                        modifier = Modifier.size(18.dp)
+                                        modifier = Modifier.size(19.dp)
                                     )
                                 }
                             }
@@ -245,13 +319,60 @@ fun HomeScreen(
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            text = adhikaram,
+                            text = "$adhikaram  •  Tap speaker to listen or share card",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.78f)
                         )
                     }
                 }
             }
+        }
+
+        // Senior / Easy View Big-Card Mode
+        if (prefs.seniorMode) {
+            item {
+                SectionHeader(
+                    title = if (prefs.lang == AppLang.TA) "எளிய அணுகல் (பெரிய பட்டன்கள்)" else "Easy View (Big Buttons)"
+                )
+            }
+            item {
+                Column(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    SeniorBigActionCard(
+                        icon = Icons.Filled.SelfImprovement,
+                        title = if (prefs.lang == AppLang.TA) "1,008 புனித பாராயணம்" else "Morning Chants (1,008)",
+                        subtitle = if (prefs.lang == AppLang.TA) "எளிய துதிகள் & மந்திரங்கள்" else "Simple daily prayers & slokas",
+                        onClick = { onOpenWeb("https://gurukuladesam.org/chanting/", "1,008 Sacred Chanting") }
+                    )
+                    SeniorBigActionCard(
+                        icon = Icons.Filled.Headphones,
+                        title = if (prefs.lang == AppLang.TA) "பக்தி இசை & ஒலிநூல்கள்" else "Listen to Bhajans & Audio",
+                        subtitle = if (prefs.lang == AppLang.TA) "பின்னணியில் தொடர்ந்து கேளுங்கள்" else "Plays with screen off & sleep timer",
+                        onClick = onJumpMedia
+                    )
+                    SeniorBigActionCard(
+                        icon = Icons.AutoMirrored.Filled.MenuBook,
+                        title = if (prefs.lang == AppLang.TA) "நூல்களைப் படிக்க" else "Read Sacred Stories & Books",
+                        subtitle = "${books.size} books • Big text zoom inside",
+                        onClick = onJumpLibrary
+                    )
+                    SeniorBigActionCard(
+                        icon = Icons.Filled.School,
+                        title = if (prefs.lang == AppLang.TA) "திருக்குறள் & 108 பயிற்சி" else "Thirukkural & Life Courses",
+                        subtitle = "133 chapters • 108 gentle guides",
+                        onClick = onJumpCourses
+                    )
+                    SeniorBigActionCard(
+                        icon = Icons.Filled.Call,
+                        title = if (prefs.lang == AppLang.TA) "அவசர உதவி எண்கள் & அமைப்புகள்" else "Settings & 24x7 Helplines",
+                        subtitle = "Tele-MANAS 14416 • Text Size • Language",
+                        onClick = onJumpExplore
+                    )
+                }
+            }
+            return@LazyColumn
         }
 
         // Continue Reading Banner
@@ -270,7 +391,7 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.MenuBook,
+                            imageVector = Icons.AutoMirrored.Filled.MenuBook,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary
                         )
@@ -302,7 +423,7 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 item {
-                    QuickPortalChip(Icons.Filled.AutoStories, if (prefs.lang == AppLang.TA) "1008 பாராயணம்" else "1,008 Chants") {
+                    QuickPortalChip(Icons.Filled.SelfImprovement, if (prefs.lang == AppLang.TA) "1008 பாராயணம்" else "1,008 Chants") {
                         onOpenWeb("https://gurukuladesam.org/chanting/", "1,008 Sacred Chanting")
                     }
                 }
@@ -322,7 +443,7 @@ fun HomeScreen(
                     }
                 }
                 item {
-                    QuickPortalChip(Icons.Filled.MenuBook, if (prefs.lang == AppLang.TA) "சேர்க்கை" else "Free Enroll") {
+                    QuickPortalChip(Icons.AutoMirrored.Filled.MenuBook, if (prefs.lang == AppLang.TA) "சேர்க்கை" else "Free Enroll") {
                         onOpenWeb("https://gurukuladesam.org/enroll/", "Free Enrollment")
                     }
                 }
@@ -337,7 +458,11 @@ fun HomeScreen(
 
         // Featured Books Carousel
         item {
-            SectionHeader(title = t.featuredBooks, actionLabel = t.all, onAction = onJumpLibrary)
+            SectionHeader(
+                title = "${t.featuredBooks} (${prefs.readingLevel.label(prefs.lang)})",
+                actionLabel = t.all,
+                onAction = onJumpLibrary
+            )
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -443,6 +568,49 @@ fun HomeScreen(
                     onClick = { onOpenVideo(video, playlistTitle) },
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp)
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SeniorBigActionCard(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(18.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier.size(54.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
+            }
+            Spacer(Modifier.width(16.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(2.dp))
+                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

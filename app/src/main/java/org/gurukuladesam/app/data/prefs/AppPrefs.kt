@@ -1,7 +1,9 @@
 package org.gurukuladesam.app.data.prefs
 
 import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -12,9 +14,25 @@ import org.gurukuladesam.app.data.model.ThemePref
 
 private val Context.gkdDataStore by preferencesDataStore(name = "gkd_prefs")
 
+enum class ReadingLevel(val key: String, val labelEn: String, val labelTa: String) {
+    ALL("all", "All Ages", "அனைவரும்"),
+    KID("kid", "Kids", "குழந்தைகள்"),
+    FAMILY("family", "Family", "குடும்பம்"),
+    SCHOLAR("scholar", "Scholar", "அறிஞர்");
+
+    fun label(lang: AppLang): String = if (lang == AppLang.TA) labelTa else labelEn
+
+    companion object {
+        fun fromKey(key: String?): ReadingLevel = entries.firstOrNull { it.key == key } ?: ALL
+    }
+}
+
 data class UserPrefs(
     val lang: AppLang = AppLang.EN,
     val themePref: ThemePref = ThemePref.SYSTEM,
+    val seniorMode: Boolean = false,
+    val fontScale: Float = 1.0f,
+    val readingLevel: ReadingLevel = ReadingLevel.ALL,
     val bookmarkedBooks: Set<String> = emptySet(),
     val bookmarkedVideos: Set<String> = emptySet(),
     val bookmarkedKurals: Set<String> = emptySet(),
@@ -27,6 +45,9 @@ class AppPrefs(private val context: Context) {
     private object Keys {
         val LANG = stringPreferencesKey("app_lang")
         val THEME = stringPreferencesKey("theme_pref")
+        val SENIOR_MODE = booleanPreferencesKey("senior_mode")
+        val FONT_SCALE = floatPreferencesKey("font_scale")
+        val READING_LEVEL = stringPreferencesKey("reading_level")
         val BOOKS = stringSetPreferencesKey("bm_books")
         val VIDEOS = stringSetPreferencesKey("bm_videos")
         val KURALS = stringSetPreferencesKey("bm_kurals")
@@ -39,6 +60,9 @@ class AppPrefs(private val context: Context) {
         UserPrefs(
             lang = AppLang.fromCode(p[Keys.LANG]),
             themePref = ThemePref.fromKey(p[Keys.THEME]),
+            seniorMode = p[Keys.SENIOR_MODE] ?: false,
+            fontScale = (p[Keys.FONT_SCALE] ?: 1.0f).coerceIn(1.0f, 1.35f),
+            readingLevel = ReadingLevel.fromKey(p[Keys.READING_LEVEL]),
             bookmarkedBooks = p[Keys.BOOKS].orEmpty(),
             bookmarkedVideos = p[Keys.VIDEOS].orEmpty(),
             bookmarkedKurals = p[Keys.KURALS].orEmpty(),
@@ -54,6 +78,23 @@ class AppPrefs(private val context: Context) {
 
     suspend fun setTheme(theme: ThemePref) {
         context.gkdDataStore.edit { it[Keys.THEME] = theme.key }
+    }
+
+    suspend fun setSeniorMode(enabled: Boolean) {
+        context.gkdDataStore.edit {
+            it[Keys.SENIOR_MODE] = enabled
+            if (enabled && (it[Keys.FONT_SCALE] ?: 1.0f) < 1.15f) {
+                it[Keys.FONT_SCALE] = 1.15f
+            }
+        }
+    }
+
+    suspend fun setFontScale(scale: Float) {
+        context.gkdDataStore.edit { it[Keys.FONT_SCALE] = scale.coerceIn(1.0f, 1.35f) }
+    }
+
+    suspend fun setReadingLevel(level: ReadingLevel) {
+        context.gkdDataStore.edit { it[Keys.READING_LEVEL] = level.key }
     }
 
     suspend fun toggleBookBookmark(key: String) {

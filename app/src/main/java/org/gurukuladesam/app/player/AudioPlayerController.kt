@@ -28,6 +28,8 @@ data class AudioPlayerState(
     val isBuffering: Boolean = false,
     val positionMs: Long = 0L,
     val durationMs: Long = 0L,
+    val playbackSpeed: Float = 1.0f,
+    val sleepTimerRemainingSec: Int = 0,
     val error: String? = null
 )
 
@@ -35,6 +37,7 @@ class AudioPlayerController(private val context: Context) {
     private val scope = CoroutineScope(Dispatchers.Main.immediate)
     private var controller: MediaController? = null
     private var progressJob: Job? = null
+    private var sleepJob: Job? = null
     private var pendingQueue: Pair<List<PlayerTrack>, Int>? = null
 
     private val _state = MutableStateFlow(AudioPlayerState())
@@ -81,6 +84,7 @@ class AudioPlayerController(private val context: Context) {
                 val ctrl = future.get()
                 controller = ctrl
                 ctrl.addListener(listener)
+                ctrl.setPlaybackSpeed(_state.value.playbackSpeed)
                 onReady(ctrl)
                 pendingQueue?.let { (q, i) ->
                     pendingQueue = null
@@ -120,6 +124,7 @@ class AudioPlayerController(private val context: Context) {
                 .build()
         }
         ctrl.setMediaItems(mediaItems, startIndex, 0L)
+        ctrl.setPlaybackSpeed(_state.value.playbackSpeed)
         ctrl.prepare()
         ctrl.play()
     }
@@ -142,11 +147,39 @@ class AudioPlayerController(private val context: Context) {
         _state.update { it.copy(positionMs = positionMs.coerceAtLeast(0L)) }
     }
 
+    fun setPlaybackSpeed(speed: Float) {
+        val clamped = speed.coerceIn(0.75f, 1.5f)
+        controller?.setPlaybackSpeed(clamped)
+        _state.update { it.copy(playbackSpeed = clamped) }
+    }
+
+    fun setSleepTimerMinutes(minutes: Int) {
+        sleepJob?.cancel()
+        if (minutes <= 0) {
+            _state.update { it.copy(sleepTimerRemainingSec = 0) }
+            return
+        }
+        var remaining = minutes * 60
+        _state.update { it.copy(sleepTimerRemainingSec = remaining) }
+        sleepJob = scope.launch {
+            while (isActive && remaining > 0) {
+                delay(1000L)
+                remaining -= 1
+                _state.update { it.copy(sleepTimerRemainingSec = remaining) }
+            }
+            if (remaining <= 0) {
+                controller?.pause()
+                _state.update { it.copy(sleepTimerRemainingSec = 0) }
+            }
+        }
+    }
+
     fun dismiss() {
         progressJob?.cancel()
+        sleepJob?.cancel()
         controller?.stop()
         controller?.clearMediaItems()
-        _state.value = AudioPlayerState()
+        _state.value = AudioPlayerState(playbackSpeed = _state.value.playbackSpeed)
     }
 
     private fun startProgressLoop() {
@@ -168,6 +201,7 @@ class AudioPlayerController(private val context: Context) {
 
     fun release() {
         progressJob?.cancel()
+        sleepJob?.cancel()
         controller?.removeListener(listener)
         controller?.release()
         controller = null

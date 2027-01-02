@@ -32,6 +32,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -445,7 +446,9 @@ fun FullAudioPlayerSheet(
     onTogglePlay: () -> Unit,
     onPrev: () -> Unit,
     onNext: () -> Unit,
-    onSeek: (Long) -> Unit
+    onSeek: (Long) -> Unit,
+    onSetSpeed: (Float) -> Unit = {},
+    onSetSleepTimer: (Int) -> Unit = {}
 ) {
     val track = state.currentTrack ?: return
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -545,7 +548,41 @@ fun FullAudioPlayerSheet(
                 Spacer(Modifier.height(10.dp))
                 Text(state.error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(14.dp))
+            Text(
+                text = "Playback Speed",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(4.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(0.75f, 1.0f, 1.25f, 1.5f).forEach { spd ->
+                    FilterChip(
+                        selected = kotlin.math.abs(state.playbackSpeed - spd) < 0.01f,
+                        onClick = { onSetSpeed(spd) },
+                        label = { Text("${spd}x") }
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = if (state.sleepTimerRemainingSec > 0)
+                    "Sleep Timer (${formatMs(state.sleepTimerRemainingSec * 1000L)} left)"
+                else "Sleep Timer",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(4.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(0 to "Off", 15 to "15m", 30 to "30m", 45 to "45m", 60 to "60m").forEach { (mins, lbl) ->
+                    FilterChip(
+                        selected = if (mins == 0) state.sleepTimerRemainingSec == 0 else false,
+                        onClick = { onSetSleepTimer(mins) },
+                        label = { Text(lbl) }
+                    )
+                }
+            }
+            Spacer(Modifier.height(22.dp))
         }
     }
 }

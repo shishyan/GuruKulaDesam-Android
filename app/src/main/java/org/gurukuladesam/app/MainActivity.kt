@@ -21,7 +21,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val app = application as GkdApplication
             val vm: MainViewModel = viewModel(
-                factory = MainViewModel.factory(app.repository, app.prefs, app.audioPlayer)
+                factory = MainViewModel.factory(app.repository, app.prefs, app.audioPlayer, app.speechHelper)
             )
             GkdApp(viewModel = vm, initialDeepLink = deepLinkUrl)
         }

@@ -77,11 +77,16 @@ fun LibraryScreen(
     var selectedTier by remember { mutableStateOf("All") }
 
     val tiers = listOf("All", "Saved", "Pre-School", "School", "UG", "PG", "PhD", "Sacred Lives", "Upanishads", "Research")
-    val filtered = remember(uiState.bundle.books, query, selectedTier, prefs.bookmarkedBooks) {
+    val filtered = remember(uiState.bundle.books, query, selectedTier, prefs.bookmarkedBooks, prefs.readingLevel) {
         val q = query.trim().lowercase()
         uiState.bundle.books.filter { book ->
             val tierOk = when (selectedTier) {
-                "All" -> true
+                "All" -> when (prefs.readingLevel) {
+                    org.gurukuladesam.app.data.prefs.ReadingLevel.KID -> book.tierLabel in setOf("Pre-School", "School")
+                    org.gurukuladesam.app.data.prefs.ReadingLevel.FAMILY -> book.tierLabel in setOf("Pre-School", "School", "Sacred Lives")
+                    org.gurukuladesam.app.data.prefs.ReadingLevel.SCHOLAR -> book.tierLabel in setOf("UG", "PG", "PhD", "Upanishads", "Research")
+                    org.gurukuladesam.app.data.prefs.ReadingLevel.ALL -> true
+                }
                 "Saved" -> prefs.bookmarkedBooks.contains(book.key)
                 else -> book.tierLabel.equals(selectedTier, ignoreCase = true)
             }
