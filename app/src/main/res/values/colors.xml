@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#4E131B</color>
+    <color name="ic_launcher_background">#000000</color>
     <color name="gkd_crimson">#7B1D26</color>
     <color name="gkd_ivory">#FBF7EF</color>
     <color name="gkd_dark">#140E11</color>
