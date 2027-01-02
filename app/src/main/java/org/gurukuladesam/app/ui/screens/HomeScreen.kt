@@ -74,9 +74,7 @@ import org.gurukuladesam.app.ui.components.BookCoverCard
 import org.gurukuladesam.app.ui.components.SectionHeader
 import org.gurukuladesam.app.ui.components.VideoRowCard
 import org.gurukuladesam.app.ui.strings.uiText
-import org.gurukuladesam.app.ui.theme.DeepCrimson
-import org.gurukuladesam.app.ui.theme.SacredCrimson
-import org.gurukuladesam.app.ui.theme.SoftGold
+import org.gurukuladesam.app.ui.theme.LocalGkdPalette
 import org.gurukuladesam.app.util.KuralShareCard
 
 @Composable
@@ -100,6 +98,7 @@ fun HomeScreen(
     onJumpExplore: () -> Unit
 ) {
     val t = uiText(prefs.lang)
+    val pal = LocalGkdPalette.current
     val context = LocalContext.current
     val books = uiState.bundle.books
     val playlists = remember(uiState.bundle.mediaVault.playlists) {
@@ -131,18 +130,14 @@ fun HomeScreen(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 110.dp)
     ) {
-        // Sacred Hero Banner
+        // Futuristic Gradient Glass Hero Banner
         item {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 10.dp)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(
-                        Brush.linearGradient(
-                            colors = listOf(SacredCrimson, DeepCrimson, Color(0xFF28121B))
-                        )
-                    )
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(pal.accentBrush)
                     .padding(20.dp)
             ) {
                 Column {
@@ -159,12 +154,12 @@ fun HomeScreen(
                             Text(
                                 text = t.brandTitle,
                                 style = MaterialTheme.typography.headlineMedium,
-                                color = Color(0xFFFDF3D7)
+                                color = Color.White
                             )
                             Text(
                                 text = t.brandSubtitle,
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = SoftGold
+                                color = Color.White.copy(alpha = 0.88f)
                             )
                         }
                     }
@@ -622,13 +617,13 @@ private fun HeroStat(value: String, label: String) {
         Text(
             text = value,
             style = MaterialTheme.typography.titleLarge,
-            color = SoftGold,
+            color = Color.White,
             fontWeight = FontWeight.Bold
         )
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = Color(0xFFF3E9DC)
+            color = Color.White.copy(alpha = 0.85f)
         )
     }
 }

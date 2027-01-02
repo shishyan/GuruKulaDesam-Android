@@ -105,6 +105,8 @@ class MainViewModel(
 
     fun setLang(lang: AppLang) = viewModelScope.launch { appPrefs.setLang(lang) }
     fun setTheme(theme: ThemePref) = viewModelScope.launch { appPrefs.setTheme(theme) }
+    fun setPalette(paletteKey: String) = viewModelScope.launch { appPrefs.setPalette(paletteKey) }
+    fun setAdaptivePageMoods(enabled: Boolean) = viewModelScope.launch { appPrefs.setAdaptivePageMoods(enabled) }
     fun setSeniorMode(enabled: Boolean) = viewModelScope.launch { appPrefs.setSeniorMode(enabled) }
     fun setFontScale(scale: Float) = viewModelScope.launch { appPrefs.setFontScale(scale) }
     fun setReadingLevel(level: ReadingLevel) = viewModelScope.launch { appPrefs.setReadingLevel(level) }

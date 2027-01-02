@@ -29,7 +29,9 @@ enum class ReadingLevel(val key: String, val labelEn: String, val labelTa: Strin
 
 data class UserPrefs(
     val lang: AppLang = AppLang.EN,
-    val themePref: ThemePref = ThemePref.SYSTEM,
+    val themePref: ThemePref = ThemePref.LIGHT,
+    val paletteKey: String = "aurora_lotus",
+    val adaptivePageMoods: Boolean = true,
     val seniorMode: Boolean = false,
     val fontScale: Float = 1.0f,
     val readingLevel: ReadingLevel = ReadingLevel.ALL,
@@ -45,6 +47,8 @@ class AppPrefs(private val context: Context) {
     private object Keys {
         val LANG = stringPreferencesKey("app_lang")
         val THEME = stringPreferencesKey("theme_pref")
+        val PALETTE = stringPreferencesKey("palette_key")
+        val ADAPTIVE_MOODS = booleanPreferencesKey("adaptive_page_moods")
         val SENIOR_MODE = booleanPreferencesKey("senior_mode")
         val FONT_SCALE = floatPreferencesKey("font_scale")
         val READING_LEVEL = stringPreferencesKey("reading_level")
@@ -59,7 +63,9 @@ class AppPrefs(private val context: Context) {
     val prefs: Flow<UserPrefs> = context.gkdDataStore.data.map { p ->
         UserPrefs(
             lang = AppLang.fromCode(p[Keys.LANG]),
-            themePref = ThemePref.fromKey(p[Keys.THEME]),
+            themePref = ThemePref.fromKey(p[Keys.THEME] ?: ThemePref.LIGHT.key),
+            paletteKey = p[Keys.PALETTE] ?: "aurora_lotus",
+            adaptivePageMoods = p[Keys.ADAPTIVE_MOODS] ?: true,
             seniorMode = p[Keys.SENIOR_MODE] ?: false,
             fontScale = (p[Keys.FONT_SCALE] ?: 1.0f).coerceIn(1.0f, 1.35f),
             readingLevel = ReadingLevel.fromKey(p[Keys.READING_LEVEL]),
@@ -78,6 +84,14 @@ class AppPrefs(private val context: Context) {
 
     suspend fun setTheme(theme: ThemePref) {
         context.gkdDataStore.edit { it[Keys.THEME] = theme.key }
+    }
+
+    suspend fun setPalette(paletteKey: String) {
+        context.gkdDataStore.edit { it[Keys.PALETTE] = paletteKey }
+    }
+
+    suspend fun setAdaptivePageMoods(enabled: Boolean) {
+        context.gkdDataStore.edit { it[Keys.ADAPTIVE_MOODS] = enabled }
     }
 
     suspend fun setSeniorMode(enabled: Boolean) {

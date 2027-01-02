@@ -2,8 +2,11 @@ package org.gurukuladesam.app.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,7 +19,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Call
@@ -66,6 +71,8 @@ import org.gurukuladesam.app.data.prefs.ReadingLevel
 import org.gurukuladesam.app.data.prefs.UserPrefs
 import org.gurukuladesam.app.ui.MainUiState
 import org.gurukuladesam.app.ui.strings.uiText
+import org.gurukuladesam.app.ui.theme.GkdPaletteId
+import org.gurukuladesam.app.ui.theme.paletteFor
 
 @Composable
 fun ExploreScreen(
@@ -73,6 +80,8 @@ fun ExploreScreen(
     prefs: UserPrefs,
     onSetLang: (AppLang) -> Unit,
     onSetTheme: (ThemePref) -> Unit,
+    onSetPalette: (String) -> Unit,
+    onSetAdaptiveMoods: (Boolean) -> Unit,
     onSetSeniorMode: (Boolean) -> Unit,
     onSetFontScale: (Float) -> Unit,
     onSetReadingLevel: (ReadingLevel) -> Unit,
@@ -181,24 +190,105 @@ fun ExploreScreen(
             }
         }
 
-        // Theme Selector
+        // Futuristic Theme Gallery (#01 default + #04, #06, #07, #10, #11 + Adaptive Page Moods)
         item {
             Card(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(22.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.DarkMode, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.width(8.dp))
-                        Text(t.appearance, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(
+                            text = if (prefs.lang == AppLang.TA) "வண்ணத் தீம் (#01–#11)" else "App Theme & Page Moods",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                     Spacer(Modifier.height(10.dp))
+                    val presets = GkdPaletteId.selectablePresets
+                    for (row in presets.chunked(2)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            row.forEach { preset ->
+                                val pal = paletteFor(preset)
+                                val selected = prefs.paletteKey == preset.key
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = pal.bgTop,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .border(
+                                            width = if (selected) 2.5.dp else 1.dp,
+                                            color = if (selected) pal.accent1 else pal.cardBorder,
+                                            shape = RoundedCornerShape(14.dp)
+                                        )
+                                        .clickable { onSetPalette(preset.key) }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(28.dp)
+                                                .clip(CircleShape)
+                                                .background(pal.accentBrush)
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        Column {
+                                            Text(
+                                                text = preset.displayName,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = pal.ink,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = preset.shortTag,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = pal.muted,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Adaptive Page Moods",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Matches Library (#04), Media (#03), Video (#02), Courses (#06) & Explore (#10)",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(checked = prefs.adaptivePageMoods, onCheckedChange = onSetAdaptiveMoods)
+                    }
+                    Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(
-                            ThemePref.SYSTEM to "System",
-                            ThemePref.LIGHT to "Ivory",
-                            ThemePref.DARK to "Dark"
+                            ThemePref.LIGHT to "Light",
+                            ThemePref.DARK to "Dark",
+                            ThemePref.SYSTEM to "Auto"
                         ).forEach { (pref, label) ->
                             FilterChip(
                                 selected = prefs.themePref == pref,
