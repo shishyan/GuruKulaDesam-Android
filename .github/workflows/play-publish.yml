@@ -25,6 +25,9 @@ on:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v4
 
@@ -42,18 +45,27 @@ jobs:
       - name: Verify required Play publishing secrets
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          PLAY_SA: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          WIF_PROVIDER: ${{ secrets.GCP_WIF_PROVIDER }}
+          SA_EMAIL: ${{ secrets.GCP_SA_EMAIL }}
         run: |
           test -n "$KEYSTORE_B64" || { echo "ERROR: Missing ANDROID_KEYSTORE_BASE64 secret"; exit 1; }
-          test -n "$PLAY_SA" || { echo "ERROR: Missing GOOGLE_PLAY_SERVICE_ACCOUNT_JSON secret"; exit 1; }
+          test -n "$WIF_PROVIDER" || { echo "ERROR: Missing GCP_WIF_PROVIDER secret"; exit 1; }
+          test -n "$SA_EMAIL" || { echo "ERROR: Missing GCP_SA_EMAIL secret"; exit 1; }
 
-      - name: Decode signing keystore & Play service account JSON
+      - name: Authenticate to Google Cloud via keyless WIF
+        id: gcp_auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_SA_EMAIL }}
+          create_credentials_file: true
+          export_environment_variables: true
+
+      - name: Decode signing keystore
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          PLAY_SA: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
         run: |
           echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/gkd-release.jks"
-          printf '%s' "$PLAY_SA" > "$RUNNER_TEMP/play-service-account.json"
 
       - name: Build signed Release AAB
         env:
@@ -67,10 +79,10 @@ jobs:
           chmod +x gradlew
           ./gradlew bundleRelease --stacktrace
 
-      - name: Upload AAB to Google Play Console
+      - name: Upload AAB to Google Play Console (keyless WIF)
         uses: r0adkll/upload-google-play@v1
         with:
-          serviceAccountJson: ${{ runner.temp }}/play-service-account.json
+          serviceAccountJson: ${{ steps.gcp_auth.outputs.credentials_file_path }}
           packageName: org.gurukuladesam.app
           releaseFiles: app/build/outputs/bundle/release/*.aab
           track: ${{ inputs.track }}
