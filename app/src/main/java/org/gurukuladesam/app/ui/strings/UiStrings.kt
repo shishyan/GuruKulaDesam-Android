@@ -16,7 +16,6 @@ data class UiText(
     val devotionalPlaylists: String,
     val quickPortals: String,
     val searchBooks: String,
-    val searchBooks: String,
     val searchVideos: String,
     val searchCourses: String,
     val openReader: String,
