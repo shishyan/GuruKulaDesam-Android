@@ -69,15 +69,15 @@ jobs:
 
       - name: Build signed Release AAB
         env:
-          VERSION_CODE: ${{ github.run_number }}
-          VERSION_NAME: 1.0.${{ github.run_number }}
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/gkd-release.jks
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew bundleRelease --stacktrace
+          VC=$(( ${{ github.run_number }} + 100 ))
+          echo "Using VERSION_CODE=$VC"
+          VERSION_CODE="$VC" VERSION_NAME="1.5.$VC" ./gradlew bundleRelease --stacktrace
 
       - name: Upload AAB to Google Play Console (keyless WIF)
         uses: r0adkll/upload-google-play@v1
@@ -85,5 +85,5 @@ jobs:
           serviceAccountJson: ${{ steps.gcp_auth.outputs.credentials_file_path }}
           packageName: org.gurukuladesam.app
           releaseFiles: app/build/outputs/bundle/release/*.aab
-          track: ${{ inputs.track }}
+          tracks: ${{ inputs.track }}
           status: ${{ inputs.status }}
