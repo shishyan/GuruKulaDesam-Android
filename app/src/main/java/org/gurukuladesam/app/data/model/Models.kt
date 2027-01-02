@@ -390,3 +390,90 @@ data class PlayerTrack(
     val url: String,
     val artworkUrl: String? = null
 )
+
+@Serializable
+data class Chanting1008Payload(
+    val version: String = "",
+    @SerialName("title_en") val titleEn: String = "1,008 Steps to Sacred Chanting Mastery",
+    @SerialName("title_ta") val titleTa: String = "1,008 புனித பாராயணப் படிகள்",
+    @SerialName("total_steps") val totalSteps: Int = 0,
+    @SerialName("ready_steps") val readySteps: Int = 0,
+    @SerialName("total_volumes") val totalVolumes: Int = 9,
+    val mathams: List<ChantingMatham> = emptyList(),
+    val volumes: List<ChantingVolume> = emptyList(),
+    val steps: List<ChantingStep> = emptyList()
+)
+
+@Serializable
+data class ChantingMatham(
+    val id: String = "",
+    @SerialName("name_en") val nameEn: String = "",
+    @SerialName("name_ta") val nameTa: String = "",
+    @SerialName("scroll_color") val scrollColor: String = "gold"
+) {
+    fun localizedName(lang: AppLang): String =
+        if (lang == AppLang.TA) nameTa.ifBlank { nameEn } else nameEn.ifBlank { nameTa }
+}
+
+@Serializable
+data class ChantingVolume(
+    val vol: Int = 0,
+    val count: Int = 0,
+    val age: String = "",
+    val stage: String = "",
+    @SerialName("title_en") val titleEn: String = "",
+    @SerialName("title_ta") val titleTa: String = ""
+) {
+    fun localizedTitle(lang: AppLang): String =
+        if (lang == AppLang.TA) titleTa.ifBlank { titleEn } else titleEn.ifBlank { titleTa }
+}
+
+@Serializable
+data class ChantingStep(
+    val step: Int = 0,
+    @SerialName("episode_id") val episodeId: String = "",
+    val vol: Int = 0,
+    @SerialName("age_tier") val ageTier: String = "",
+    val matham: String = "",
+    @SerialName("matham_en") val mathamEn: String = "",
+    @SerialName("matham_ta") val mathamTa: String = "",
+    @SerialName("scroll_color") val scrollColor: String = "gold",
+    val status: String = "",
+    @SerialName("book_key") val bookKey: String = "",
+    @SerialName("lesson_code") val lessonCode: String = "",
+    @SerialName("title_en") val titleEn: String = "",
+    @SerialName("title_ta") val titleTa: String = "",
+    val source: String = ""
+) {
+    fun localizedTitle(lang: AppLang): String =
+        if (lang == AppLang.TA) titleTa.ifBlank { titleEn } else titleEn.ifBlank { titleTa }
+
+    fun localizedMatham(lang: AppLang): String =
+        if (lang == AppLang.TA) mathamTa.ifBlank { mathamEn } else mathamEn.ifBlank { mathamTa }
+
+    fun readerUrl(lang: AppLang): String {
+        val bk = bookKey.ifBlank { "821" }
+        return "https://gurukuladesam.org/reader/?book=$bk&ch=1&view=book&lang=${lang.code}&embed=1"
+    }
+}
+
+@Serializable
+data class NriChantingPayload(
+    val version: String = "",
+    @SerialName("title_en") val titleEn: String = "",
+    @SerialName("title_ta") val titleTa: String = "",
+    @SerialName("total_books") val totalBooks: Int = 0,
+    val books: List<NriChantingBook> = emptyList()
+)
+
+@Serializable
+data class NriChantingBook(
+    val key: String = "",
+    val level: Int = 0,
+    val slug: String = "",
+    @SerialName("short_en") val shortEn: String = "",
+    @SerialName("title_en") val titleEn: String = "",
+    @SerialName("title_ta") val titleTa: String = "",
+    @SerialName("title_hi") val titleHi: String = "",
+    @SerialName("title_te") val titleTe: String = ""
+)

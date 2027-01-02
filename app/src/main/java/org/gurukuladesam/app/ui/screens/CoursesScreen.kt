@@ -17,7 +17,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -81,6 +84,7 @@ fun CoursesScreen(
     var tabIdx by remember { mutableIntStateOf(0) }
     var query by remember { mutableStateOf("") }
     var expandedCh by remember { mutableStateOf<Int?>(1) }
+    var selectedMatham by remember { mutableStateOf("all") }
 
     val kuralSongByChapter = remember(uiState.bundle.mediaVault.playlists) {
         val chRegex = Regex("""அதிகாரம்\s*(\d+)""")
@@ -131,9 +135,22 @@ fun CoursesScreen(
             }
     }
 
+    val filteredChants = remember(uiState.bundle.chanting.steps, selectedMatham, query) {
+        val q = query.trim().lowercase()
+        uiState.bundle.chanting.steps.filter { s ->
+            val mOk = selectedMatham == "all" || s.matham.equals(selectedMatham, ignoreCase = true)
+            val qOk = q.isEmpty() ||
+                s.titleEn.lowercase().contains(q) ||
+                s.titleTa.lowercase().contains(q) ||
+                s.mathamEn.lowercase().contains(q) ||
+                s.step.toString() == q
+            mOk && qOk
+        }.take(250)
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
-        TabRow(selectedTabIndex = tabIdx) {
-            listOf(t.thirukkural, t.healing, t.academy, t.audiobooks).forEachIndexed { idx, label ->
+        ScrollableTabRow(selectedTabIndex = tabIdx, edgePadding = 8.dp) {
+            listOf(t.thirukkural, t.chanting, t.healing, t.academy, t.audiobooks).forEachIndexed { idx, label ->
                 Tab(
                     selected = tabIdx == idx,
                     onClick = { tabIdx = idx },
@@ -142,7 +159,7 @@ fun CoursesScreen(
             }
         }
 
-        if (tabIdx != 2) {
+        if (tabIdx != 3) {
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
@@ -290,7 +307,112 @@ fun CoursesScreen(
                 }
             }
 
-            1 -> LazyColumn(
+            1 -> Column(modifier = Modifier.fillMaxSize()) {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    item {
+                        FilterChip(
+                            selected = selectedMatham == "all",
+                            onClick = { selectedMatham = "all" },
+                            label = { Text("${t.all} (${uiState.bundle.chanting.steps.size})") }
+                        )
+                    }
+                    items(uiState.bundle.chanting.mathams, key = { it.id }) { m ->
+                        FilterChip(
+                            selected = selectedMatham == m.id,
+                            onClick = { selectedMatham = m.id },
+                            label = { Text(m.localizedName(prefs.lang)) }
+                        )
+                    }
+                }
+                LazyColumn(
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 110.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    item {
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    onOpenWeb("https://gurukuladesam.org/chanting/", "1,008 Sacred Chanting")
+                                },
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp)) {
+                                Text(
+                                    text = if (prefs.lang == AppLang.TA) uiState.bundle.chanting.titleTa else uiState.bundle.chanting.titleEn,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = "${uiState.bundle.chanting.readySteps}/${uiState.bundle.chanting.totalSteps} Ready • ${uiState.bundle.chanting.totalVolumes} Volumes • Tap to open full portal",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                            }
+                        }
+                    }
+                    items(filteredChants, key = { it.step }) { ch ->
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    onOpenWeb(ch.readerUrl(prefs.lang), ch.localizedTitle(prefs.lang))
+                                },
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    modifier = Modifier.size(40.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(
+                                            text = "${ch.step}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = ch.localizedTitle(prefs.lang),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "Vol ${ch.vol} • ${ch.localizedMatham(prefs.lang)} • ${ch.ageTier}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Icon(
+                                    imageVector = Icons.Filled.MenuBook,
+                                    contentDescription = "Open scroll",
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            2 -> LazyColumn(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 110.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -345,7 +467,7 @@ fun CoursesScreen(
                 }
             }
 
-            2 -> LazyColumn(
+            3 -> LazyColumn(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 110.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -412,7 +534,7 @@ fun CoursesScreen(
                 }
             }
 
-            3 -> LazyColumn(
+            4 -> LazyColumn(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 110.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {

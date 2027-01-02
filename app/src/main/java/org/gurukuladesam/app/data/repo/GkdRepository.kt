@@ -10,8 +10,10 @@ import org.gurukuladesam.app.data.model.AcademyPayload
 import org.gurukuladesam.app.data.model.BookAudioPayload
 import org.gurukuladesam.app.data.model.BookItem
 import org.gurukuladesam.app.data.model.BookVideosPayload
+import org.gurukuladesam.app.data.model.Chanting1008Payload
 import org.gurukuladesam.app.data.model.CharacterCoursesPayload
 import org.gurukuladesam.app.data.model.MediaVault
+import org.gurukuladesam.app.data.model.NriChantingPayload
 import org.gurukuladesam.app.data.model.ThirukkuralIndex
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -24,6 +26,8 @@ data class GkdBundle(
     val academy: AcademyPayload = AcademyPayload(),
     val bookAudio: BookAudioPayload = BookAudioPayload(),
     val bookVideos: BookVideosPayload = BookVideosPayload(),
+    val chanting: Chanting1008Payload = Chanting1008Payload(),
+    val nriChanting: NriChantingPayload = NriChantingPayload(),
     val loadedFromLive: Boolean = false
 )
 
@@ -81,6 +85,8 @@ class GkdRepository(private val context: Context) {
             academy = runCatching { json.decodeFromString<AcademyPayload>(readLocal("academy_levels.json")) }.getOrDefault(AcademyPayload()),
             bookAudio = runCatching { json.decodeFromString<BookAudioPayload>(readLocal("book_audio.json")) }.getOrDefault(BookAudioPayload()),
             bookVideos = runCatching { json.decodeFromString<BookVideosPayload>(readLocal("book_videos.json")) }.getOrDefault(BookVideosPayload()),
+            chanting = runCatching { json.decodeFromString<Chanting1008Payload>(readLocal("chanting_1008_master_manifest.json")) }.getOrDefault(Chanting1008Payload()),
+            nriChanting = runCatching { json.decodeFromString<NriChantingPayload>(readLocal("nri_chanting_5_manifest.json")) }.getOrDefault(NriChantingPayload()),
             loadedFromLive = false
         )
     }
@@ -93,7 +99,9 @@ class GkdRepository(private val context: Context) {
             "character_courses.json",
             "academy_levels.json",
             "book_audio.json",
-            "book_videos.json"
+            "book_videos.json",
+            "chanting_1008_master_manifest.json",
+            "nri_chanting_5_manifest.json"
         )
         var anyUpdated = false
         for (f in files) {

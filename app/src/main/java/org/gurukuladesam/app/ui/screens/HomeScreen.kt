@@ -155,10 +155,10 @@ fun HomeScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        HeroStat("${books.size.coerceAtLeast(462)}+", if (prefs.lang == AppLang.TA) "நூல்கள்" else "Books")
+                        HeroStat("${books.size}", if (prefs.lang == AppLang.TA) "நூல்கள்" else "Books")
+                        HeroStat("${uiState.bundle.chanting.readySteps.coerceAtLeast(1008)}", if (prefs.lang == AppLang.TA) "பாராயணம்" else "Chants")
                         HeroStat("${uiState.bundle.mediaVault.stats.uniqueVideos.coerceAtLeast(1597)}", if (prefs.lang == AppLang.TA) "காணொளி" else "Videos")
-                        HeroStat("133", if (prefs.lang == AppLang.TA) "குறள் அதிகாரம்" else "Thirukkural")
-                        HeroStat("108", if (prefs.lang == AppLang.TA) "பயிற்சி" else "Courses")
+                        HeroStat("${uiState.bundle.counseling.courses.size.coerceAtLeast(108)}", if (prefs.lang == AppLang.TA) "பயிற்சி" else "Courses")
                     }
                 }
             }
@@ -301,6 +301,11 @@ fun HomeScreen(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                item {
+                    QuickPortalChip(Icons.Filled.AutoStories, if (prefs.lang == AppLang.TA) "1008 பாராயணம்" else "1,008 Chants") {
+                        onOpenWeb("https://gurukuladesam.org/chanting/", "1,008 Sacred Chanting")
+                    }
+                }
                 item {
                     QuickPortalChip(Icons.Filled.AutoStories, if (prefs.lang == AppLang.TA) "108 மகான்கள்" else "Sacred Lives") {
                         onOpenWeb("https://gurukuladesam.org/sacred-lives/", "108 Sacred Lives")

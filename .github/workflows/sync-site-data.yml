@@ -1,0 +1,49 @@
+name: Sync Live Site Data
+
+on:
+  schedule:
+    - cron: "15 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync-data:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch latest JSON catalogs from gurukuladesam.org
+        run: |
+          DST="app/src/main/assets/seed"
+          for f in \
+            library_index.json \
+            media_vault.json \
+            thirukkural_133_index.json \
+            character_courses.json \
+            academy_levels.json \
+            book_audio.json \
+            book_videos.json \
+            chanting_1008_master_manifest.json \
+            nri_chanting_5_manifest.json; do
+            tmp="/tmp/$f"
+            if curl -sfL --max-time 25 "https://gurukuladesam.org/data/$f" -o "$tmp" && python3 -m json.tool "$tmp" > /dev/null 2>&1; then
+              mv "$tmp" "$DST/$f"
+              echo "Synced $f"
+            else
+              echo "WARNING: skipped invalid/unreachable $f"
+            fi
+          done
+
+      - name: Commit and push updated catalogs if changed
+        run: |
+          if git diff --quiet app/src/main/assets/seed/; then
+            echo "No changes from gurukuladesam.org."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/src/main/assets/seed/
+          git commit -m "chore(data): auto-sync latest catalogs from gurukuladesam.org"
+          git push origin main

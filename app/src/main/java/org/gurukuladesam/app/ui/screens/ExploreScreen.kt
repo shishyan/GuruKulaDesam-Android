@@ -221,6 +221,10 @@ fun ExploreScreen(
                         onOpenWeb("https://gurukuladesam.org/my-learning/", "My Learning")
                     }
                     HorizontalDivider()
+                    PortalLinkRow(Icons.Filled.School, "1,008 Sacred Chanting (/chanting/)") {
+                        onOpenWeb("https://gurukuladesam.org/chanting/", "1,008 Sacred Chanting")
+                    }
+                    HorizontalDivider()
                     PortalLinkRow(Icons.Filled.School, "108 Sacred Lives Encyclopedia") {
                         onOpenWeb("https://gurukuladesam.org/sacred-lives/", "108 Sacred Lives")
                     }
