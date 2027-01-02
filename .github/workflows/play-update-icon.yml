@@ -1,0 +1,86 @@
+name: Update Play Store Listing Icon
+
+on:
+  workflow_dispatch:
+
+jobs:
+  update-icon:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud via keyless WIF
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_SA_EMAIL }}
+          create_credentials_file: true
+          export_environment_variables: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install google-auth & requests
+        run: pip install --quiet google-auth requests
+
+      - name: Upload store/icon-512.png via Play Developer API (keyless WIF)
+        run: |
+          python - <<'PY'
+          import os, requests, google.auth
+          from google.auth.transport.requests import Request
+
+          PACKAGE = "org.gurukuladesam.app"
+          ICON_PATH = "store/icon-512.png"
+          BASE = f"https://androidpublisher.googleapis.com/androidpublisher/v3/applications/{PACKAGE}"
+          UPLOAD_BASE = f"https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/{PACKAGE}"
+
+          creds, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/androidpublisher"])
+          creds.refresh(Request())
+          headers = {"Authorization": f"Bearer {creds.token}"}
+
+          # 1. Create edit
+          r = requests.post(f"{BASE}/edits", headers=headers, json={})
+          r.raise_for_status()
+          edit_id = r.json()["id"]
+          print("Created edit:", edit_id)
+
+          # 2. List all configured store listings
+          rl = requests.get(f"{BASE}/edits/{edit_id}/listings", headers=headers)
+          rl.raise_for_status()
+          listings = rl.json().get("listings", [])
+          langs = [item["language"] for item in listings]
+          if not langs:
+              langs = ["en-US"]
+          print("Updating icon for languages:", langs)
+
+          with open(ICON_PATH, "rb") as f:
+              icon_bytes = f.read()
+
+          for lang in langs:
+              # Remove old icon(s)
+              rd = requests.delete(f"{BASE}/edits/{edit_id}/listings/{lang}/icon", headers=headers)
+              print(f"DELETE {lang}/icon -> {rd.status_code}")
+              # Upload new golden wrapper-free icon
+              up_headers = {**headers, "Content-Type": "image/png"}
+              ru = requests.post(
+                  f"{UPLOAD_BASE}/edits/{edit_id}/listings/{lang}/icon?uploadType=media",
+                  headers=up_headers,
+                  data=icon_bytes,
+              )
+              if not ru.ok:
+                  print("UPLOAD ERROR:", ru.status_code, ru.text)
+                  ru.raise_for_status()
+              print(f"UPLOADED {lang}/icon -> {ru.json().get('image', {}).get('id')}")
+
+          # 3. Commit edit
+          rc = requests.post(f"{BASE}/edits/{edit_id}:commit", headers=headers)
+          if not rc.ok:
+              print("COMMIT ERROR:", rc.status_code, rc.text)
+              rc.raise_for_status()
+          print("COMMITTED EDIT SUCCESSFULLY:", rc.json())
+          PY
