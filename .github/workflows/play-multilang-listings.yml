@@ -1,0 +1,145 @@
+name: Publish Multilingual Play Store Listings
+
+on:
+  workflow_dispatch:
+
+jobs:
+  update-listings:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud via keyless WIF
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_SA_EMAIL }}
+          create_credentials_file: true
+          export_environment_variables: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install google-auth & requests
+        run: pip install --quiet google-auth requests
+
+      - name: Create/update ta-IN, hi-IN & te-IN Store Listings via Play Developer API
+        run: |
+          python - <<'PY'
+          import requests, google.auth
+          from google.auth.transport.requests import Request
+
+          PACKAGE = "org.gurukuladesam.app"
+          ICON_PATH = "store/icon-512.png"
+          BASE = f"https://androidpublisher.googleapis.com/androidpublisher/v3/applications/{PACKAGE}"
+          UPLOAD_BASE = f"https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/{PACKAGE}"
+
+          LISTINGS = {
+              "ta-IN": {
+                  "title": "குரு குல தேசம்",
+                  "shortDescription": "419 நூல்கள், 1,008 பாராயணம், திருக்குறள் & காணொளிகள் — விளம்பரமில்லை",
+                  "fullDescription": (
+                      "குரு குல தேசம் — தமிழ் மற்றும் இந்திய மரபின் அறநூல்கள், திருக்குறள், "
+                      "பாராயணங்கள், புராணக் கதைகள், ஒலிநூல்கள் மற்றும் காணொளிகளை ஒரே அமைதியான "
+                      "இடத்தில் வாசிக்கவும் கேட்கவும் உதவும் 100% இலவச, விளம்பரமில்லாத செயலி.\n\n"
+                      "முக்கிய அம்சங்கள்:\n"
+                      "- 4 மொழிகளில் 419 பாடநூல்கள் (தமிழ், ஆங்கிலம், हिन्दी, తెలుగు)\n"
+                      "- 1,008 புனித பாராயணப் படிகள் & 133 திருக்குறள் அதிகாரங்கள்\n"
+                      "- 1,597 காணொளிகள் & 33 ஒலிநூல் தொகுப்புகள்\n"
+                      "- முதியோர்களுக்கான எளிய காட்சி (Senior Mode) மற்றும் பெரிய எழுத்து (100%-130%)\n"
+                      "- குரல் தேடல் (Voice Search) மற்றும் வாசித்துக் காட்டும் வசதி (Read Aloud)\n"
+                      "- தினசரி திருக்குறள் முகப்புத் திரை விட்ஜெட்\n"
+                      "- 100% இலவசம், விளம்பரங்கள் இல்லை, தரவு சேகரிப்பு இல்லை.\n\n"
+                      "இணையதளம்: https://gurukuladesam.org/"
+                  ),
+              },
+              "hi-IN": {
+                  "title": "गुरु कुल देश",
+                  "shortDescription": "419 पुस्तकें, 1,008 पाठ, तिरुक्कुरल और वीडियो — मुफ़्त, विज्ञापन-रहित",
+                  "fullDescription": (
+                      "गुरु कुल देशम — भारतीय संस्कृति, तिरुक्कुरल, सरल स्तोत्र, पौराणिक कथाएँ, "
+                      "ऑडियोबुक और वीडियो एक ही शांत स्थान पर पढ़ने व सुनने के लिए 100% निःशुल्क "
+                      "और विज्ञापन-रहित ऐप।\n\n"
+                      "मुख्य विशेषताएँ:\n"
+                      "- 4 भाषाओं में 419 पाठ्यपुस्तकें (हिन्दी, தமிழ், English, తెలుగు)\n"
+                      "- 1,008 पवित्र पाठ और 133 तिरुक्कुरल अध्याय\n"
+                      "- 1,597 वीडियो और 33 ऑडियोबुक संग्रह\n"
+                      "- वरिष्ठ नागरिकों के लिए सरल दृश्य (Senior Mode) और बड़ा टेक्स्ट (100%-130%)\n"
+                      "- वॉइस सर्च (Voice Search) और पढ़कर सुनाने की सुविधा (Read Aloud)\n"
+                      "- दैनिक तिरुक्कुरल होम स्क्रीन विजेट\n"
+                      "- 100% निःशुल्क, कोई विज्ञापन नहीं, कोई ट्रैकिंग नहीं।\n\n"
+                      "वेबसाइट: https://gurukuladesam.org/"
+                  ),
+              },
+              "te-IN": {
+                  "title": "గురు కుల దేశం",
+                  "shortDescription": "419 పుస్తకాలు, 1,008 పారాయణలు, తిరుక్కురళ్ & వీడియోలు — ఉచితం, యాడ్స్ లేవు",
+                  "fullDescription": (
+                      "గురు కుల దేశం — భారతీయ సంస్కృతి, తిరుక్కురళ్, సరళమైన స్తోత్రాలు, పురాణ కథలు, "
+                      "ఆడియోబుక్స్ మరియు వీడియోలను ఒకే ప్రశాంతమైన చోట చదివి వినడానికి 100% ఉచిత "
+                      "మరియు ప్రకటనలు లేని యాప్.\n\n"
+                      "ముఖ్య విశేషాలు:\n"
+                      "- 4 భాషలలో 419 పాఠ్యపుస్తకాలు (తెలుగు, தமிழ், English, हिन्दी)\n"
+                      "- 1,008 పారాయణ మెట్లు మరియు 133 తిరుక్కురళ్ అధ్యాయాలు\n"
+                      "- 1,597 వీడియోలు మరియు 33 ఆడియోబుక్ సంపుటాలు\n"
+                      "- పెద్దల కోసం సులభమైన వీక్షణ (Senior Mode) మరియు పెద్ద అక్షరాలు (100%-130%)\n"
+                      "- వాయిస్ సెర్చ్ (Voice Search) మరియు చదివి వినిపించే సదుపాయం (Read Aloud)\n"
+                      "- రోజువారీ తిరుక్కురళ్ హోమ్ స్క్రీన్ విడ్జెట్\n"
+                      "- 100% ఉచితం, ప్రకటనలు లేవు, డేటా సేకరణ లేదు.\n\n"
+                      "వెబ్‌సైట్: https://gurukuladesam.org/"
+                  ),
+              },
+          }
+
+          # Validate Google Play character limits before API call
+          for lang, payload in LISTINGS.items():
+              assert len(payload["title"]) <= 30, f"{lang} title too long: {len(payload['title'])}"
+              assert len(payload["shortDescription"]) <= 80, f"{lang} short too long: {len(payload['shortDescription'])}"
+              assert len(payload["fullDescription"]) <= 4000, f"{lang} full too long"
+              print(f"Validated {lang}: title={len(payload['title'])}, short={len(payload['shortDescription'])}")
+
+          creds, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/androidpublisher"])
+          creds.refresh(Request())
+          headers = {"Authorization": f"Bearer {creds.token}"}
+
+          # 1. Create edit
+          r = requests.post(f"{BASE}/edits", headers=headers, json={})
+          r.raise_for_status()
+          edit_id = r.json()["id"]
+          print("Created edit:", edit_id)
+
+          with open(ICON_PATH, "rb") as f:
+              icon_bytes = f.read()
+
+          # 2. Update each listing text + upload ornate golden icon
+          for lang, payload in LISTINGS.items():
+              body = {"language": lang, **payload}
+              rl = requests.put(f"{BASE}/edits/{edit_id}/listings/{lang}", headers=headers, json=body)
+              if not rl.ok:
+                  print(f"LISTING ERROR {lang}:", rl.status_code, rl.text)
+                  rl.raise_for_status()
+              print(f"UPDATED LISTING: {lang} -> {rl.json().get('title')}")
+
+              requests.delete(f"{BASE}/edits/{edit_id}/listings/{lang}/icon", headers=headers)
+              ru = requests.post(
+                  f"{UPLOAD_BASE}/edits/{edit_id}/listings/{lang}/icon?uploadType=media",
+                  headers={**headers, "Content-Type": "image/png"},
+                  data=icon_bytes,
+              )
+              if not ru.ok:
+                  print(f"ICON ERROR {lang}:", ru.status_code, ru.text)
+                  ru.raise_for_status()
+              print(f"UPLOADED ICON: {lang} -> {ru.json().get('image', {}).get('id')}")
+
+          # 3. Commit edit
+          rc = requests.post(f"{BASE}/edits/{edit_id}:commit", headers=headers)
+          if not rc.ok:
+              print("COMMIT ERROR:", rc.status_code, rc.text)
+              rc.raise_for_status()
+          print("COMMITTED MULTILANG EDIT SUCCESSFULLY:", rc.json())
+          PY
